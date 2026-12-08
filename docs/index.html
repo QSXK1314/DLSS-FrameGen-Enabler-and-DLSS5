@@ -604,9 +604,14 @@ body::after{
   .mini-add{display:none}
 }
 /* 大屏桌面：整体按 150% 显示，1240px 的内容列刚好铺满 1920 宽屏 */
-@media (min-width:1600px){
+@media (min-width:1800px){
   html{zoom:1.5}
-  .hero{min-height:0;padding:64px 28px 56px}
+  .hero{min-height:0;padding:24px 28px 14px}
+  .hero h1{margin-top:14px}
+  .hero-lede{margin-top:18px}
+  .hero-actions{margin-top:22px}
+  .hero-note{margin-top:10px}
+  .hero-stats{margin-top:20px;padding-top:12px}
 }
 
 </style>
