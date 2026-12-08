@@ -603,6 +603,11 @@ body::after{
   .mini-head h3{font-size:15px}
   .mini-add{display:none}
 }
+/* 大屏桌面：整体按 150% 显示，1240px 的内容列刚好铺满 1920 宽屏 */
+@media (min-width:1600px){
+  html{zoom:1.5}
+  .hero{min-height:0;padding:64px 28px 56px}
+}
 
 </style>
 </head>
