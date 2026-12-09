@@ -4,7 +4,7 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>多帧生成+DLSS5开启工具</title>
-<link rel="stylesheet" href="app.css?v=1.75.0.5" />
+<link rel="stylesheet" href="app.css?v=1.77.1.0" />
 </head>
 <body>
 <div id="app">
@@ -14,7 +14,7 @@
       <img class="tb-logo" src="app-icon.png" alt="" draggable="false" />
       <div class="tb-text">
         <div class="tb-brand" data-i18n="app.brand">多帧生成+DLSS5开启工具</div>
-        <div class="tb-sub" data-i18n="app.sub">V1.75-Beta · 外置捕获正式接入</div>
+        <div class="tb-sub" data-i18n="app.sub">V1.77.1-Beta</div>
       </div>
     </div>
     <div class="tb-right">
@@ -124,7 +124,7 @@
 
         <div class="doc-card">
           <div class="doc-h" data-i18n="usage.dlssTitle">三、DLSS5</div>
-          <div class="doc-li" data-i18n="usage.dlssVersions">· DLSS5 可选 1.7.0 或 2.0.0。1.7.0 兼容性最广，能与 MFG 1.7.0 / 1.7.1 同时开启；2.0.0 功能更多，但与 MFG 1.7.1 冲突会导致崩溃，和 SM86 方案不冲突。</div>
+          <div class="doc-li" data-i18n="usage.dlssVersions">· DLSS5 现在只提供 2.1.0，已实测可与 MFG 1.7.1 同时开启；1.7.0 / 2.0.0 已移除。</div>
           <div class="doc-li" data-i18n="usage.dlssInstall">· 安装时会选择 DX12 / DX9 / Vulkan；DX9 还要选通用安装或起源引擎安装，以及 32/64 位。部分游戏进游戏后要按 Home 打开 GITC 菜单，手动开启 NR（默认关闭）。</div>
           <div class="doc-li" data-i18n="usage.dlssConfig">· 装了 SM86 的游戏，卡片会多出「配置」按钮，可改代理 DLL、插帧引擎、倍率、档位、预设、超分、光流、HUD 和日志级别。改完必须完全退出游戏再启动才生效。</div>
         </div>
@@ -149,7 +149,7 @@
         <div class="doc-card">
           <div class="doc-h" data-i18n="usage.faqTitle">六、常见问题</div>
           <div class="doc-li" data-i18n="usage.faq1">· 开启后没效果：先在游戏设置里打开 DLSS / 帧生成，退出游戏后再装补丁；SM86 可以换一个代理 DLL 再试。</div>
-          <div class="doc-li" data-i18n="usage.faq2">· 游戏进不去或崩溃：检查是否同时开了 MFG 1.7.1 和 GITC DLSS5 2.0.0；先还原，再换兼容组合。Steam 游戏可验证完整性。</div>
+          <div class="doc-li" data-i18n="usage.faq2">· 游戏进不去或崩溃：如果之前装过旧版 GITC DLSS5，先还原再重装 2.1.0；2.1.0 已修复与 MFG 的冲突。仍崩溃就换 SM86 方案，Steam 游戏可验证完整性。</div>
           <div class="doc-li" data-i18n="usage.faq3">· 多帧生成按钮是灰色：目录里没有检测到 DLSS / 帧生成特征，说明这个游戏本身不支持，不是所有游戏都能开。</div>
           <div class="doc-li" data-i18n="usage.faq4">· 扫描找不到游戏：用「手动添加」直接选 exe；或者先启动游戏，再用「检测运行中游戏」。</div>
         </div>
@@ -170,10 +170,32 @@
 
       <div id="pageUpdate" class="page-pane hidden">
         <div class="doc-card">
+          <div class="doc-h" data-i18n="update.v1771Title">V1.77.1 更新内容</div>
+          <div class="doc-li" data-i18n="update.v1771a1">· SM86 升级到 0.4.3-bugfix2：修复 0.4.3-bugfix 的导入表回归，包含此前所有稳定性修复。</div>
+          <div class="doc-li" data-i18n="update.v1771a2">· 修复 Windows 10 19045 开启 Engine=XeSS 时报 root signature deserializer failed（0x80004002 → 0xbad00001），以及 OptiScaler .asi 部署报 load_error 182 / No DLSSG Support 的问题。</div>
+          <div class="doc-li" data-i18n="update.v1771a3">· SM86 代理识别同步 bugfix2 新签名；测试版版本号提升到 V1.77.1.0。</div>
+        </div>
+        <div class="doc-card">
+          <div class="doc-h" data-i18n="update.v177Title">V1.77 更新内容</div>
+          <div class="doc-li" data-i18n="update.v1771">· 内置 MFG-Unlocker 升级到 1.7.3：修复 XeMFG 帧数回退、《巫师 3》光追头发 / 切帧生成崩溃，以及 RTX 20/30 兼容性问题。</div>
+          <div class="doc-li" data-i18n="update.v1772">· HSF 升级到 0.10.1 简体中文版：修复 Vulkan + RenoDX HDR 崩溃（RDR2），新增「叠加层移角」（OVERLAY CORNER）快捷键。</div>
+          <div class="doc-li" data-i18n="update.v1773">· SM86 升级到 0.4.3：新增光线重建性能档、超分 Auto-PERF / Auto-INT8 智能档和统一调试 HUD；内核包缩小约 90%，11 个自研 DLL 完成签名。</div>
+          <div class="doc-li" data-i18n="update.v1774">· SM86 配置页新增帧生成档位、光线重建模式和调试 HUD 开关；代理识别兼容 0.4.3 新签名，安装、切换代理和还原不再误判。</div>
+          <div class="doc-li" data-i18n="update.v1775">· 测试版版本号提升到 V1.77.0.0，MFG 1.7.3、HSF 0.10.1、SM86 0.4.3 三套组件一起打包。</div>
+        </div>
+        <div class="doc-card">
+          <div class="doc-h" data-i18n="update.v176Title">V1.76 更新内容</div>
+          <div class="doc-li" data-i18n="update.v1761">· HSF 升级为 0.10 简体中文 addon，并新增 HSF-Font 中文字体补丁，修复 ReShade 6.8 / ImGui 1.92.5 下 OSD 与菜单中文显示为方块的问题；安装链路会同时校验 HSF-Font、libxell.dll、libxess_fg.dll。</div>
+          <div class="doc-li" data-i18n="update.v1762">· HSF 中文 / 英文菜单继续跟随软件语言：中文安装汉化版，英文安装 HSF 0.10 原版；已安装的游戏可以在卡片上直接切换语言。</div>
+          <div class="doc-li" data-i18n="update.v1763">· GITC DLSS5 整合 2.1.0：修复与 MFG Unlocker 的钩子冲突（0xBAD00007）、Streamline 启动崩溃、After DLSS 一直等待和 Before Framegen 下 NR judder；只保留 2.1.0 选项，可与 MFG 方案同时开启。</div>
+          <div class="doc-li" data-i18n="update.v1764">· 界面统一为白绿 / 黑绿主题，弹窗遮罩、底部取消按钮和列表首项悬停高光完成柔化与防裁切处理。</div>
+        </div>
+        <div class="doc-card">
           <div class="doc-h" data-i18n="update.v175Title">V1.75 更新内容</div>
           <div class="doc-li" data-i18n="update.v1751">· 测试版重新发布为 V1.75.0.0；外置捕获、OptiScaler 默认项和补丁目录保持当前配置，下面保留 V1.65 更新内容与 V1.63.2 历史记录。</div>
           <div class="doc-li" data-i18n="update.v1752">· OptiScaler 菜单语言跟随软件语言：软件在简体中文与 English 之间切换后，菜单约 0.5 秒内同步；捕获运行中切换也生效，无需重启捕获。</div>
           <div class="doc-li" data-i18n="update.v1753">· 主页卡片小按钮悬停高亮增强：「多帧生成」「DLSS5」「还原」等按钮增加高亮边框、渐变背景和明显外发光，暗色主题下更醒目。</div>
+          <div class="doc-li" data-i18n="update.v1754">· GITC DLSS5 只保留 2.1.0：修复与 MFG Unlocker 的钩子冲突（0xBAD00007），并修复 Streamline 启动崩溃、After DLSS 一直等待、Before Framegen 下 NR judder 等问题；1.7.0 / 2.0.0 选项和旧补丁目录已移除，实测可与 MFG 同时开启。</div>
           <div class="doc-li" data-i18n="update.v1651">· 外置捕获正式并入测试版：帧生成 mod 新增第三张卡，从这张卡进入即可使用；不向游戏目录写文件，用 Windows Graphics Capture 捕获游戏窗口，再由内置 OptiCaptureHost 2.12.00 + OptiScaler 完成超分和多帧生成。</div>
           <div class="doc-li" data-i18n="update.v1652">· 2.12 真实深度：新增「ReShade 真实深度（实验）」开关与深度接收状态；D3D11 / D3D12 走 GPU 共享纹理，D3D9 / D3D10 / OpenGL / Vulkan 走 CPU 共享缓冲。深度只作用于 Host 自己的 FSR / DLSS 输出缩放，不改善 F5Low / MFG 的果冻感。</div>
           <div class="doc-li" data-i18n="update.v1653">· 捕获默认：F5Low + 3X，支持 2X-6X、FSR4.1.2、Present Classic；OptiScaler 菜单完成中文汉化，Ctrl+Shift+F9 可隐藏 / 恢复覆盖层，热键被占用时页面按钮仍可用。</div>
@@ -191,7 +213,7 @@
         </div>
         <div class="doc-card">
           <div class="doc-h">V1.61</div>
-          <div class="doc-li" data-i18n="update.v1611">· HSF 菜单语言：中文界面安装汉化版 HSF add-on，英文界面安装 HSF 0.9.9 原版英文 add-on；「跟随软件语言」会让 HSF 菜单和软件界面保持一致。</div>
+          <div class="doc-li" data-i18n="update.v1611">· HSF 菜单语言：中文界面安装汉化版 HSF add-on，英文界面安装 HSF 0.10 原版英文 add-on；「跟随软件语言」会让 HSF 菜单和软件界面保持一致。</div>
           <div class="doc-li" data-i18n="update.v1612">· ReShade 外壳语言跟随 HSF 菜单语言：中文写入 zh-CN + MiSans 字体，英文写入 en-US，不再强制给外国用户安装中文字体。</div>
           <div class="doc-li" data-i18n="update.v1613">· 已安装 HSF 的游戏可以在卡片上切换菜单语言：软件先按安装记录还原旧文件，再按当前语言重新安装。</div>
         </div>
@@ -398,7 +420,7 @@
           <div class="set-row">
             <div class="set-left">
               <div class="set-name" data-i18n="hsf.languageTitle">HSF 菜单语言</div>
-              <div class="set-desc" data-i18n="hsf.languageDesc">选择安装哪一版 HSF add-on：中文使用汉化版，English 使用 HSF 0.9.9 原版英文 add-on。已安装的游戏可以在卡片上直接切换菜单语言。</div>
+              <div class="set-desc" data-i18n="hsf.languageDesc">选择安装哪一版 HSF add-on：中文使用汉化版，English 使用 HSF 0.10 原版英文 add-on。已安装的游戏可以在卡片上直接切换菜单语言。</div>
             </div>
             <select class="set-select" id="hsfMenuLanguage">
               <option value="0" data-i18n="hsf.languageFollow">跟随软件语言</option>
@@ -462,7 +484,7 @@
           <div class="doc-li" data-i18n="hsf.note1">· HSF 不是独立程序，而是 ReShade add-on：本页会安装/复用 ReShade 6.8 add-on 版，再放入 hsf.addon64/32、HSF_streamline、HSF.fx 和 HSF.ini。</div>
           <div class="doc-li" data-i18n="hsf.note2">· DX12 游戏如果自身已启用 DLSS，可以直接读取游戏的 DLSS 数据；DX9 / DX11 / Vulkan 和没有 DLSS 的 DX12 游戏，可点游戏卡片里的「安装 LaunchPad」一键补齐 iMMERSE LaunchPad 光流源（从 iMMERSE 官方 GitHub 下载，不随本软件分发）。LaunchPad 的光流质量比默认 NVOF 更好，鬼影会明显减少，建议优先安装。</div>
           <div class="doc-li" data-i18n="hsf.note3">· RTX 50 原生支持高倍率；RTX 20/30/40 原生通常只有 2X，点游戏卡片里的「安装 MFG-Unlocker」即可在 HSF helper 的 mods 目录里解锁 3X-6X。DX12 游戏的原生路线仍需按 MFG-Unlocker 官方说明把 DLL 改名放到游戏 exe 旁；如果游戏 provider 报告 max frames 1，3X+ 仍然开不了。</div>
-          <div class="doc-li" data-i18n="hsf.note4">· 仅限单机游戏。任何带在线反作弊的游戏都不要使用；HSF 目前是 0.9.9 preview，部分游戏可能崩溃或 HUD 重影。</div>
+          <div class="doc-li" data-i18n="hsf.note4">· 仅限单机游戏。任何带在线反作弊的游戏都不要使用；HSF 目前是 0.10 preview，部分游戏可能崩溃或 HUD 重影。</div>
           <div class="doc-li" data-i18n="hsf.note5">· 装好后进游戏按 Home 打开 ReShade 菜单，在 Add-ons 里启用 HSF；切换 API、改分辨率或更新游戏后建议重新进一次。</div>
         </div>
       </div>
@@ -869,7 +891,7 @@
         <div class="doc-card about-card">
           <div class="about-logo"><img src="app-icon-256.png" alt="DLSS Toolbox" draggable="false" /></div>
           <div class="about-name" data-i18n="about.name">多帧生成 + DLSS5 开启工具</div>
-          <div class="about-ver" id="aboutVer">版本：V1.75.0.0</div>
+          <div class="about-ver" id="aboutVer">版本：V1.77.1.0</div>
           <div class="about-line" data-i18n="about.devlang">开发语言：C# + WebView2 + 自绘 HTML</div>
           <div class="about-line" data-i18n="about.openSource">本软件已免费开源，欢迎 Star 和 Fork！</div>
         </div>
@@ -910,7 +932,7 @@
             <li data-i18n="about.thanks4">• GITC DLSS5（ghostinthecamera）</li>
             <li data-i18n="about.thanks5">• DLSSG for SM86 / SM86 多帧生成补丁（sdli1995、pipotoufikxyz-lgtm 及社区分支）</li>
             <li data-i18n="about.thanks6">• Smooth Motion Mod（ItsAdeline / NVSmooth30；RTXMFG SmoothMotion-next 社区版）</li>
-            <li data-i18n="about.thanks7">• HSF 0.9.9（Capt-Hunter）</li>
+            <li data-i18n="about.thanks7">• HSF 0.10（Capt-Hunter）</li>
             <li data-i18n="about.thanks8">• MFG-Unlocker（Michael Robles / dashdogy，MIT License）</li>
             <li data-i18n="about.thanks9">• iMMERSE LaunchPad（Pascal Gilcher / Marty McFly；按原作者许可仅从官方 GitHub 下载，不随本软件分发）</li>
             <li data-i18n="about.thanks10">• OptiCaptureHost（MK-JH / tegraultra，GPL-3.0；外置捕获宿主）</li>
@@ -1068,9 +1090,10 @@
 
   <div id="toast" class="toast"></div>
 </div>
-<script src="app.js?v=1.75.0.5"></script>
+<script src="app.js?v=1.77.1.0"></script>
 </body>
 </html>
+
 
 
 

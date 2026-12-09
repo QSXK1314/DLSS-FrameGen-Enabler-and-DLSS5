@@ -2,11 +2,66 @@
 
 一款基于 WebView2 + WebUI 界面的 DLSS5 / 多帧生成 / Smooth Motion 开启工具。
 
-- 当前测试版 / Current beta version：**V1.75.0.0**
-- 更新内容版本 / Changelog version：**V1.75（V1.65 更新内容 + V1.63.2 历史）**
+## 下载 / Download
+
+测试版和稳定版都改成**完整包**，解压即用，不需要先装基线包。两个通道的文件各自独立，不要互相覆盖。
+
+| 通道 / Channel | 版本 | 安装包 | 大小 | 下载 |
+| --- | --- | --- | --- | --- |
+| 测试版 / Beta | V1.77.1 | `DFGE-V1.77.1.Beta.zip` | 1.97 GB | [下载](https://github.com/QSXK1314/DLSS-FrameGen-Enabler-and-DLSS5/releases/download/V1.77.1-beta/DFGE-V1.77.1.Beta.zip) |
+| 稳定版 / Stable | V1.57 | `DFGE-V1.57.zip` | 1.97 GB | [下载](https://github.com/QSXK1314/DLSS-FrameGen-Enabler-and-DLSS5/releases/download/V1.57/DFGE-V1.57.zip) |
+
+- 官网 / Website：https://qsxk1314.github.io/DLSS-FrameGen-Enabler-and-DLSS5/
+- 全部版本 / All releases：https://github.com/QSXK1314/DLSS-FrameGen-Enabler-and-DLSS5/releases
+- 校验值 / Checksum：`DFGE-V1.77.1.Beta.zip` SHA-256 `3017cb08698291837635acbc54f6c4a61a48eae6416b022376b0a86eede70e78`
+
+- 当前测试版 / Current beta version：**V1.77.1.0**
+- 更新内容版本 / Changelog version：**V1.77.1（V1.77、V1.76、V1.75、V1.65 更新内容 + V1.63.2 历史）**
 - 测试版源码分支 / Beta source branch：`beta`
 - 稳定版源码分支 / Stable source branch：`master`
 - 当前为测试版，功能和界面仍可能调整。
+
+## V1.77.1 更新内容 / V1.77.1 Changelog
+
+1. **SM86 0.4.3-bugfix2**
+   `dlssg_for_sm86` 升级到 0.4.3-bugfix2：修复 `0.4.3-bugfix` 的导入表回归，包含此前所有稳定性修复，并重新生成带签名的 6 个代理 DLL。
+
+2. **兼容性修复**
+   修复 Windows 10 19045 开启 `Engine=XeSS` 时报 `root signature deserializer failed: 0x80004002 → 0xbad00001`，以及 OptiScaler `.asi` 部署时报 `load_error 182` / `No DLSSG Support` 的问题。
+
+3. **代理识别与版本号**
+   `FilePatcher` 的 SM86 代理 SHA-256 白名单同步 bugfix2 新签名；测试版版本号提升到 V1.77.1.0。
+
+## V1.77 更新内容 / V1.77 Changelog
+
+1. **MFG-Unlocker 1.7.3**
+   内置多帧生成解锁器升级到 1.7.3：修复 XeMFG 帧数回退、《巫师 3》光追头发 / 切帧生成崩溃，以及 RTX 20/30 兼容性问题。
+
+2. **HSF 0.10.1 简体中文**
+   HSF 升级到 0.10.1 并重新编译 32/64 位简体中文 addon：修复 Vulkan + RenoDX HDR 崩溃（RDR2），新增 `OVERLAY CORNER`（叠加层移角）快捷键，默认不绑定。
+
+3. **SM86 0.4.3**
+   `dlssg_for_sm86` 升级到 0.4.3：新增光线重建性能档、超分 `Auto-PERF` / `Auto-INT8` 智能档和统一调试 HUD；内核包缩小约 90%，11 个自研 DLL 完成签名。
+
+4. **SM86 配置页同步**
+   配置页新增帧生成档位、光线重建模式和调试 HUD 开关；`FilePatcher` 的代理识别改为兼容 0.4.3 新签名（SHA-256），安装、切换代理和还原不再误判。
+
+5. **版本号**
+   测试版提升到 V1.77.0.0；MFG 1.7.3、HSF 0.10.1、SM86 0.4.3 三套组件一起打包。
+
+## V1.76 更新内容 / V1.76 Changelog
+
+1. **HSF 0.10 简体中文 addon**
+   HSF 升级为 0.10 简体中文 addon，并加入 `HSF-Font` 中文字体补丁，修复 ReShade 6.8 / ImGui 1.92.5 下 OSD 与菜单中文显示为方块的问题；安装链路会同时校验 `HSF-Font`、`libxell.dll`、`libxess_fg.dll`。
+
+2. **HSF 菜单语言**
+   中文界面安装汉化版 HSF，英文界面安装 HSF 0.10 原版；已安装的游戏可以在卡片上直接切换语言。
+
+3. **GITC DLSS5 2.1.0**
+   整合 GITC DLSS5 2.1.0：修复与 MFG Unlocker 的钩子冲突（`0xBAD00007`）、Streamline 启动崩溃、After DLSS 一直等待和 Before Framegen 下 NR judder；只保留 2.1.0 选项，可与 MFG 方案同时开启。
+
+4. **界面主题**
+   统一为白绿 / 黑绿主题，弹窗遮罩、底部取消按钮和列表首项悬停高光完成柔化与防裁切处理。
 
 ## V1.75 更新内容 / V1.75 Changelog
 
@@ -36,3 +91,7 @@
 
 8. **主页小按钮悬停高亮**
    游戏卡片右侧「多帧生成」「DLSS5」「还原」等小按钮增加高亮边框、渐变背景和明显外发光；暗色主题下绿色光晕更强，开启态、危险态和安装态分别使用绿 / 蓝 / 红 / 琥珀色反馈。
+
+9. **GITC DLSS5 2.1.0（唯一版本）**
+   GITC DLSS5 只保留 2.1.0：修复与 MFG Unlocker 的钩子冲突（`0xBAD00007`），并修复 Streamline 启动崩溃、After DLSS 一直等待、Before Framegen 下 NR judder 等问题；1.7.0 / 2.0.0 选项和旧补丁目录已移除，实测可与 MFG 同时开启。
+

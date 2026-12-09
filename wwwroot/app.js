@@ -49,7 +49,7 @@
     smoothTab: 'official',
     hsf: null,
     downloads: {},
-    version: '1.75',
+    version: '1.77.1',
     isBeta: false,
     bigView: true
   };
@@ -63,7 +63,7 @@
 
   var EN = {
     'app.brand': 'Frame Gen + DLSS5 Enabler',
-    'app.sub': 'V1.75-Beta · External Capture Integrated',
+    'app.sub': 'V1.77.1-Beta',
     'app.brandSub': 'Frame Gen + DLSS5',
     'nav.home': 'Home',
     'nav.usage': 'Usage Guide',
@@ -228,7 +228,7 @@
     'hsf.note1': "· HSF is not a standalone app but a ReShade add-on: this page installs or reuses ReShade 6.8 add-on support, then adds hsf.addon64/32, HSF_streamline, HSF.fx and HSF.ini.",
     'hsf.note2': '· DX12 games with DLSS enabled can feed HSF with the game’s own DLSS data. DX9 / DX11 / Vulkan and DX12 games without DLSS can click “Install LaunchPad” to add the iMMERSE LaunchPad flow source (downloaded from the official iMMERSE GitHub; not redistributed with this app). LaunchPad’s optical flow is better than the default NVOF and significantly reduces ghosting, so install it first.',
     'hsf.note3': '· RTX 50 supports high multipliers natively; RTX 20/30/40 are normally limited to 2X. Click “Install MFG-Unlocker” to put it into the HSF helper mods folder and unlock 3X-6X. For native DX12, still follow the official MFG-Unlocker guide and rename the DLL next to the game exe; if the game provider reports max frames 1, 3X+ still cannot be enabled.',
-    'hsf.note4': '· Single-player games only. Never use with online anti-cheat. HSF 0.9.9 is a preview; some games may crash or show HUD ghosting.',
+    'hsf.note4': '· Single-player games only. Never use with online anti-cheat. HSF 0.10 is a preview; some games may crash or show HUD ghosting.',
     'hsf.note5': '· After installing, press Home in game to open ReShade and enable HSF under Add-ons. Restart after changing API, resolution or game updates.',
     'hsf.ready': 'Ready',
     'hsf.missing': 'Missing',
@@ -258,15 +258,31 @@
     'hsf.gpuUnsupported': 'HSF needs an NVIDIA RTX 20/30/40/50',
     'hsf.packMissing': 'Built-in HSF pack is incomplete',
     'hsf.languageTitle': 'HSF menu language',
-    'hsf.languageDesc': 'Choose which HSF add-on gets installed. Chinese uses the translated build; English uses the original HSF 0.9.9 add-on. Installed games can switch directly from their card.',
+    'hsf.languageDesc': 'Choose which HSF add-on gets installed. Chinese uses the translated build; English uses the original HSF 0.10 add-on. Installed games can switch directly from their card.',
     'hsf.languageFollow': 'Follow app language',
     'hsf.languageChinese': '简体中文（汉化版）',
     'hsf.languageEnglish': 'English (original HSF)',
     'hsf.languageTip': 'Changing this only affects new installs. For a game that already has HSF, click “Switch to English” or “Switch to Chinese” on its card; the app restores the old install first, then installs the target language.',
+    'update.v1771Title': 'V1.77.1 Update Notes',
+    'update.v1771a1': '· SM86 is upgraded to 0.4.3-bugfix2, a critical hotfix for the 0.4.3-bugfix import-table regression; all bugfix stability fixes are included.',
+    'update.v1771a2': '· Fixes the Windows 10 19045 + Engine=XeSS “root signature deserializer failed: 0x80004002 → 0xbad00001” error, and OptiScaler .asi deployment failing with load_error 182 / No DLSSG Support.',
+    'update.v1771a3': '· SM86 proxy detection now recognises the new bugfix2 signatures; beta version bumped to V1.77.1.0.',
+    'update.v177Title': 'V1.77 Update Notes',
+    'update.v1771': '· MFG-Unlocker is upgraded to 1.7.3: fixes the XeMFG frame-rate regression, The Witcher 3 ray-traced hair / frame-generation crashes and RTX 20/30 compatibility issues.',
+    'update.v1772': '· HSF is upgraded to 0.10.1 Simplified Chinese: fixes the Vulkan + RenoDX HDR crash (RDR2) and adds the OVERLAY CORNER hotkey (translated as “叠加层移角”).',
+    'update.v1773': '· SM86 is upgraded to 0.4.3: new Ray Reconstruction Performance mode and Auto-PERF / Auto-INT8 Super Resolution tiers, a unified Debug HUD; the kernel pack is about 90% smaller and 11 bundled DLLs are signed.',
+    'update.v1774': '· The SM86 config page now exposes frame-generation mode, ray-reconstruction mode and the unified Debug HUD; proxy detection also recognises the new 0.4.3 signatures, so install / switch / restore no longer misjudge them.',
+    'update.v1775': '· Beta version bumped to V1.77.0.0; the MFG 1.7.3, HSF 0.10.1 and SM86 0.4.3 files are bundled together.',
+    'update.v176Title': 'V1.76 Update Notes',
+    'update.v1761': '· HSF is upgraded to the 0.10 Simplified Chinese add-on, with a new HSF-Font patch that fixes Chinese text turning into boxes in the OSD and menus under ReShade 6.8 / ImGui 1.92.5; the installer now validates HSF-Font, libxell.dll and libxess_fg.dll together.',
+    'update.v1762': '· The HSF menu still follows the app language: Chinese installs the translated build, English installs the original HSF 0.10 add-on; installed games can switch language directly from their card.',
+    'update.v1763': '· GITC DLSS5 now integrates 2.1.0: fixes the MFG Unlocker hook conflict (0xBAD00007), Streamline startup crashes, After DLSS waiting forever and NR judder at Before Framegen; only 2.1.0 remains and it can run alongside MFG.',
+    'update.v1764': '· The UI now uses a unified white-green / black-green theme, with softer modal masks, a lighter cancel button and clipping-safe first-row hover highlights in scrollable lists.',
     'update.v175Title': 'V1.75 Update Notes',
     'update.v1751': '· Beta republished as V1.75.0.0; external capture, OptiScaler defaults and the patch set keep the current configuration. The notes below keep the V1.65 update details and the V1.63.2 history.',
     'update.v1752': '· The OptiScaler menu now follows the app language: switch the app between Chinese and English and the menu updates within about 0.5 seconds, even while capture is running; no capture restart is needed.',
     'update.v1753': '· Game-card action buttons now have a clearer hover highlight: Frame Gen, DLSS5 and Restore get a stronger border, background and glow, especially in the dark theme.',
+    'update.v1754': '· GITC DLSS5 now ships only 2.1.0: it fixes the MFG Unlocker hook conflict (0xBAD00007), plus Streamline startup crashes, After DLSS waiting forever and NR judder at Before Framegen. The 1.7.0 / 2.0.0 options and old patch directories are removed; tested alongside MFG.',
     'update.v1651': '· External capture is now part of the beta: a third card under Frame Gen Mods opens the capture page. It writes nothing into the game folder, captures the game window with Windows Graphics Capture, then feeds the bundled OptiCaptureHost 2.12.00 + OptiScaler for upscaling and frame generation.',
     'update.v1652': '· 2.12 real depth: adds an experimental “ReShade real depth” toggle and live depth status. D3D11/D3D12 use GPU shared textures; D3D9/D3D10/OpenGL/Vulkan use CPU shared buffers. Depth only affects the Host’s own FSR/DLSS output scaling and does not fix F5Low/MFG jelly.',
     'update.v1653': '· Capture defaults: F5Low + 3X, with 2X-6X, FSR4.1.2 and Present Classic available; the OptiScaler menu is fully translated into Chinese. Ctrl+Shift+F9 hides/restores the overlay, and the page button still works if the hotkey is taken.',
@@ -278,7 +294,7 @@
     'update.v1623': '· HSF install, restore, LaunchPad, MFG-Unlocker and ReShade proxy checks now all use the recorded install folder; older root-folder installs still restore correctly and show a migration hint.',
     'update.v1624': '· API compatibility now includes a DX9 / Source engine entry; Vulkan, DX12 and DX11 behavior is unchanged.',
     'update.v1625': '· Settings now detect and show the app install folder on every launch; downloaded incremental packages can be installed immediately.',
-    'update.v1611': '· HSF menu language: Chinese installs the translated HSF add-on; English installs the original HSF 0.9.9 add-on. “Follow app language” keeps the HSF menu consistent with the UI.',
+    'update.v1611': '· HSF menu language: Chinese installs the translated HSF add-on; English installs the original HSF 0.10 add-on. “Follow app language” keeps the HSF menu consistent with the UI.',
     'update.v1612': '· ReShade shell language follows the selected HSF language: Chinese writes zh-CN + MiSans, English writes en-US without forcing the Chinese font.',
     'update.v1613': '· Existing HSF installs can switch menu language from the game card: the app restores the old files first, then reinstalls with the selected language.',
     'hsf.busy': 'HSF is busy, please wait',
@@ -398,7 +414,7 @@
     'usage.fgSm86': '· Does not replace original game files: place version.dll, dlssg_sm86.ini and the dlssg_sm86 folder next to the game exe. Includes kernel optimizations and can pair DLSS upscaling with XeSS frame generation.',
     'usage.fgRule': '· MFG and SM86 are mutually exclusive. Restore before switching schemes on the same game.',
     'usage.dlssTitle': '3. DLSS5',
-    'usage.dlssVersions': '· DLSS5 offers 1.7.0 or 2.0.0. 1.7.0 has the widest compatibility and works alongside MFG 1.7.0 / 1.7.1; 2.0.0 has more features but conflicts with MFG 1.7.1 and crashes, while it works with the SM86 scheme.',
+    'usage.dlssVersions': '· DLSS5 now only offers 2.1.0, verified to work alongside MFG 1.7.1; 1.7.0 / 2.0.0 have been removed.',
     'usage.dlssInstall': '· The installer asks for DX12 / DX9 / Vulkan; DX9 also asks for standard/Source-engine install and 32/64-bit. In some games, press Home after launch to open the GITC menu and enable NR manually (off by default).',
     'usage.dlssConfig': '· Games with SM86 get a Configure button for proxy DLL, frame generation engine, multiplier, levels, preset, super resolution, optical flow, HUD and log level. Fully restart the game after changes.',
     'usage.scanTitle': '4. Game management',
@@ -414,7 +430,7 @@
     'usage.restore3': '· Fully exit the game before installing or restoring to avoid file locks; if patches stop working after a game update, install them again.',
     'usage.faqTitle': '6. FAQ',
     'usage.faq1': '· Enabled but no effect: enable DLSS / Frame Generation in game settings first, close the game, then install patches; for SM86 try another proxy DLL.',
-    'usage.faq2': "· Game won't launch or crashes: check whether MFG 1.7.1 and GITC DLSS5 2.0.0 are both enabled; restore first, then use a compatible combination. Verify game files on Steam if needed.",
+    'usage.faq2': "· Game won't launch or crashes: restore any old GITC DLSS5 install and reinstall 2.1.0; 2.1.0 fixes the MFG conflict. If it still crashes, try the SM86 scheme and verify game files on Steam.",
     'usage.faq3': '· Frame Gen button is grey: no DLSS / frame generation signatures were found, so the game does not support it. Not every game can enable it.',
     'usage.faq4': '· Game not found by scan: use Manual Add to pick the exe, or launch the game first and use Detect Running.',
     'usage.sysTitle': '7. System requirements and notes',
@@ -533,7 +549,7 @@
     'about.thanks4': '• GITC DLSS5 (ghostinthecamera)',
     'about.thanks5': '• DLSSG for SM86 / SM86 frame-gen patch (sdli1995, pipotoufikxyz-lgtm and community branches)',
     'about.thanks6': '• Smooth Motion Mod (ItsAdeline / NVSmooth30; RTXMFG SmoothMotion-next community build)',
-    'about.thanks7': '• HSF 0.9.9 (Capt-Hunter)',
+    'about.thanks7': '• HSF 0.10 (Capt-Hunter)',
     'about.thanks8': '• MFG-Unlocker (Michael Robles / dashdogy, MIT License)',
     'about.thanks9': '• iMMERSE LaunchPad (Pascal Gilcher / Marty McFly; downloaded from the official GitHub under the author’s licence, not redistributed with this app)',
     'about.thanks10': '• OptiCaptureHost (MK-JH / tegraultra, GPL-3.0; external capture host)',
@@ -580,18 +596,23 @@
     '代理 DLL': 'Proxy DLL',
     '帧生成': 'Frame generation',
     '超分（仅 RTX 20/30 有效）': 'Super resolution (RTX 20/30 only)',
+    '光线重建（仅 RTX 20/30 有效）': 'Ray reconstruction (RTX 20/30 only)',
     'XeSS-FG（仅引擎为 XeSS 时）': 'XeSS-FG (only when engine is XeSS)',
     '日志': 'Logging',
     '帧生成总开关': 'Frame generation master switch',
     '插帧引擎': 'Frame generation engine',
     '生成帧数': 'Generated frames',
     '加速档位': 'Optimization level',
+    '帧生成档位': 'Frame generation mode',
+    'XeSS 帧生成档位': 'XeSS frame generation mode',
     '渲染预设': 'Render preset',
     '超分模式': 'Super resolution mode',
+    '光线重建模式': 'Ray reconstruction mode',
     '光流精度': 'Optical flow resolution',
     '无 HUD 画面要求': 'Require HUD-less frame',
     '日志级别': 'Log level',
     '记录每帧耗时（frame_timing.txt）': 'Log per-frame timing (frame_timing.txt)',
+    '统一调试 HUD（模式 / 耗时 / 帧标记）': 'Unified debug HUD (mode / ms / frame cadence)',
     '恢复出厂 dlssg_sm86.ini？当前配置会被覆盖。': 'Restore the factory dlssg_sm86.ini? The current config will be overwritten.',
     'version.dll - 默认，先试这个': 'version.dll - default, try this first',
     'winmm.dll - 第 1 备用': 'winmm.dll - fallback #1',
@@ -616,6 +637,20 @@
     'B - 强制 UI 重组（多数游戏无效）': 'B - force UI recomposition (no effect in most games)',
     'C - 轻量帧生成（省 30-50% GPU 时间，画质略低）': 'C - lightweight frame gen (saves 30-50% GPU time, slightly lower quality)',
     '关闭（出厂默认）': 'Off (factory default)',
+    '质量 - 逐位一致（出厂默认）': 'Quality - bit-exact (factory default)',
+    '性能 - INT8 稀疏 + 快速路径，降低显存': 'Performance - INT8 sparse + fast path, lower VRAM',
+    '性能 - INT8 稀疏 + 半分辨率路径，降低显存': 'Performance - INT8 sparse + half-res path, lower VRAM',
+    'Auto-PERF - 性能档，按档位智能加速（推荐）': 'Auto-PERF - performance tier, smart per-mode acceleration (recommended)',
+    'Auto-INT8 - 精确档，高保真智能加速': 'Auto-INT8 - precision tier, high-fidelity smart acceleration',
+    'M-PERF - 全局锁定预设 M 性能档': 'M-PERF - global Preset M performance tier',
+    'L-PERF - 全局锁定预设 L 性能档': 'L-PERF - global Preset L performance tier',
+    'M-INT8 - 全局锁定预设 M 精确档': 'M-INT8 - global Preset M precision tier',
+    'L-INT8 - 全局锁定预设 L 精确档': 'L-INT8 - global Preset L precision tier',
+    'M-FP16 - 官方 FP16 对照': 'M-FP16 - official FP16 reference',
+    'L-FP16 - 官方 FP16 对照': 'L-FP16 - official FP16 reference',
+    '性能 - 约 1.41-1.42×，零闪烁（推荐）': 'Performance - ~1.41-1.42x, zero flicker (recommended)',
+    '精确 - 高保真混合 INT8': 'Precision - high-fidelity mixed INT8',
+    '需要 NVIDIA 驱动 ≥ 580，并且游戏内已开启光线重建；关闭时不拦截 NVNGX。': 'Requires NVIDIA driver >= 580 and in-game ray reconstruction enabled; Off leaves NVNGX untouched.',
     'Coarse - 最粗最快': 'Coarse - coarsest and fastest',
     'Middle - 出厂默认': 'Middle - factory default',
     'Fine - 最细最慢': 'Fine - finest and slowest',
@@ -1515,7 +1550,7 @@
     var packEl = document.getElementById('hsfPackage');
     if (packEl) {
       packEl.textContent = pack.ready
-        ? ('HSF ' + (pack.version || '0.9.9') + ' · ' + L('就绪', 'Ready'))
+        ? ('HSF ' + (pack.version || '0.10') + ' · ' + L('就绪', 'Ready'))
         : L('缺失', 'Missing');
     }
     var gpuEl = document.getElementById('hsfGpu');
@@ -1605,7 +1640,7 @@
       var label = L('未安装', 'Not installed');
       if (installed) {
         cls = 'ok';
-        label = L('已安装 HSF ' + (g.version || '0.9.9'), 'HSF installed');
+        label = L('已安装 HSF ' + (g.version || '0.10'), 'HSF installed');
       } else if (partial) {
         cls = 'warn';
         label = L('文件不完整', 'Incomplete files');
@@ -2902,6 +2937,7 @@
         { key: 'FrameGeneration.Engine', label: '插帧引擎', options: [['DLSS', 'DLSS - NVIDIA 模型（默认）'], ['XeSS', 'XeSS-FG（Intel model 15）']] },
         { key: 'FrameGeneration.MaxGeneratedFrames', label: '生成帧数', options: [['1', '2 倍'], ['2', '3 倍'], ['3', '4 倍（出厂默认）'], ['5', '6 倍（需游戏支持 6X）']] },
         { key: 'DLSSG.Optimized', label: '加速档位', engineDlss: true, options: [['0', '0 - 不加速（最慢，基准）'], ['1', '1 - 与官方逐位一致（出厂）'], ['2', '2 - 略快，不再逐位一致'], ['3', '3 - 最快，有损']] },
+        { key: 'DLSSG.Mode', label: '帧生成档位', engineDlss: true, options: [['Quality', '质量 - 逐位一致（出厂默认）'], ['Performance', '性能 - INT8 稀疏 + 快速路径，降低显存']] },
         { key: 'DLSSG.Preset', label: '渲染预设', engineDlss: true, options: [['A', 'A - 默认'], ['B', 'B - 强制 UI 重组（多数游戏无效）'], ['C', 'C - 轻量帧生成（省 30-50% GPU 时间，画质略低）']] }
       ]
     },
@@ -2909,13 +2945,21 @@
       group: '超分（仅 RTX 20/30 有效）',
       hint: 'RTX 40/50：本项目不改超分，改了也不起作用。',
       rows: [
-        { key: 'SuperResolution.Mode', label: '超分模式', options: [['Off', '关闭（出厂默认）'], ['M-INT8', 'M-INT8'], ['L-INT8', 'L-INT8'], ['M-FP16', 'M-FP16'], ['L-FP16', 'L-FP16']] }
+        { key: 'SuperResolution.Mode', label: '超分模式', options: [['Off', '关闭（出厂默认）'], ['Auto-PERF', 'Auto-PERF - 性能档，按档位智能加速（推荐）'], ['Auto-INT8', 'Auto-INT8 - 精确档，高保真智能加速'], ['M-PERF', 'M-PERF - 全局锁定预设 M 性能档'], ['L-PERF', 'L-PERF - 全局锁定预设 L 性能档'], ['M-INT8', 'M-INT8 - 全局锁定预设 M 精确档'], ['L-INT8', 'L-INT8 - 全局锁定预设 L 精确档'], ['M-FP16', 'M-FP16 - 官方 FP16 对照'], ['L-FP16', 'L-FP16 - 官方 FP16 对照']] }
+      ]
+    },
+    {
+      group: '光线重建（仅 RTX 20/30 有效）',
+      hint: '需要 NVIDIA 驱动 ≥ 580，并且游戏内已开启光线重建；关闭时不拦截 NVNGX。',
+      rows: [
+        { key: 'RayReconstruction.Mode', label: '光线重建模式', options: [['Off', '关闭（出厂默认）'], ['Performance', '性能 - 约 1.41-1.42×，零闪烁（推荐）'], ['Mixed', '精确 - 高保真混合 INT8']] }
       ]
     },
     {
       group: 'XeSS-FG（仅引擎为 XeSS 时）',
       hint: 'XeSS-FG：此时 DLSSG 的加速档位与预设不起作用；后缓冲为 RGBA16F 的游戏会拒绝插帧。',
       rows: [
+        { key: 'XeSSFG.Mode', label: 'XeSS 帧生成档位', engineXess: true, options: [['Quality', '质量 - 逐位一致（出厂默认）'], ['Performance', '性能 - INT8 稀疏 + 半分辨率路径，降低显存']] },
         { key: 'XeSSFG.FlowResolution', label: '光流精度', engineXess: true, options: [['Coarse', 'Coarse - 最粗最快'], ['Middle', 'Middle - 出厂默认'], ['Fine', 'Fine - 最细最慢'], ['CoarseAt4K', 'CoarseAt4K']] },
         { key: 'XeSSFG.UseHudless', label: '无 HUD 画面要求', engineXess: true, options: [['Auto', 'Auto - 游戏给不给都行'], ['1', '1 - 一律要求（没有就报错退出）'], ['0', '0']] }
       ]
@@ -2924,7 +2968,8 @@
       group: '日志',
       rows: [
         { key: 'Logging.Level', label: '日志级别', options: [['0', '0 - 不记录'], ['1', '1 - 只记错误（出厂默认）'], ['2', '2 - 详细（反馈问题时用）'], ['3', '3']] },
-        { key: 'Logging.FrameTiming', label: '记录每帧耗时（frame_timing.txt）', type: 'switch' }
+        { key: 'Logging.FrameTiming', label: '记录每帧耗时（frame_timing.txt）', type: 'switch' },
+        { key: 'Debug.DebugHud', label: '统一调试 HUD（模式 / 耗时 / 帧标记）', type: 'switch' }
       ]
     }
   ];
@@ -3134,7 +3179,7 @@
         delete state.downloads[d.id || 'release'];
         renderDownload();
       } else if (d.type === 'appinfo') {
-        state.version = d.version || '1.75';
+        state.version = d.version || '1.77.1';
         state.isBeta = !!d.isBeta;
         state.installPath = d.installPath || '';
         document.getElementById('setDataPath').textContent = d.dataPath || '—';
@@ -3211,3 +3256,5 @@
     listEl.innerHTML = '<div class="empty">未检测到 WebView2 宿主</div>';
   }
 })();
+
+

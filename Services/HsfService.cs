@@ -15,14 +15,14 @@ using DLSSFrameGenEnabler_WinUI3.Models;
 namespace DLSSFrameGenEnabler_WinUI3.Services;
 
 /// <summary>
-/// HSF（Hunter's Sloppy Frames）0.9.9 内置安装器。
+/// HSF（Hunter's Sloppy Frames）0.10.1 内置安装器。
 /// HSF 是 ReShade 的 add-on，不是独立程序：本服务负责把 ReShade 6.8 add-on
 /// 版和 HSF 的 addon / Streamline / HSF.fx / HSF.ini 写进游戏目录，并记录清单，
 /// 还原时只动自己安装的文件，不覆盖游戏原有文件。
 /// </summary>
 public static class HsfService
 {
-    public const string HsfVersion = "0.9.9";
+    public const string HsfVersion = "0.10.1";
     public const int MenuLanguageFollowApp = 0;
     public const int MenuLanguageChinese = 1;
     public const int MenuLanguageEnglish = 2;
@@ -174,9 +174,13 @@ public static class HsfService
             {
                 string addon64 = Path.Combine(PatchRoot, "hsf.addon64");
                 string addon32 = Path.Combine(PatchRoot, "hsf.addon32");
+                string fontAddon64 = Path.Combine(PatchRoot, "HSF-Font.addon64");
+                string fontAddon32 = Path.Combine(PatchRoot, "HSF-Font.addon32");
                 string originalAddon64 = Path.Combine(OriginalAddonRoot, "hsf.addon64");
                 string originalAddon32 = Path.Combine(OriginalAddonRoot, "hsf.addon32");
                 string streamline = Path.Combine(PatchRoot, "HSF_streamline", "nvngx_dlssg.dll");
+                string xessFg = Path.Combine(PatchRoot, "HSF_streamline", "libxess_fg.dll");
+                string xell = Path.Combine(PatchRoot, "HSF_streamline", "libxell.dll");
                 string fx = Path.Combine(PatchRoot, "reshade-shaders", "Shaders", "HSF.fx");
                 string ini = Path.Combine(PatchRoot, "HSF.ini");
                 string reshade64 = Path.Combine(PatchRoot, "ReShade", "dxgi_x64.dll");
@@ -223,10 +227,12 @@ public static class HsfService
                     info.OriginalAddon32Sha256 = HashFile(originalAddon32);
                 }
 
-                bool common = File.Exists(streamline) && File.Exists(fx) && File.Exists(ini)
+                bool common = File.Exists(streamline) && File.Exists(xessFg) && File.Exists(xell)
+                    && File.Exists(fx) && File.Exists(ini)
                     && Directory.Exists(Path.Combine(PatchRoot, "HSF_streamline"))
                     && Directory.Exists(Path.Combine(PatchRoot, "licenses"));
                 info.Ready = info.Addon64Ready && info.Addon32Ready
+                    && File.Exists(fontAddon64) && File.Exists(fontAddon32)
                     && info.OriginalAddon64Ready && info.OriginalAddon32Ready && common
                     && info.ReShade64Ready && info.ReShade32Ready && File.Exists(cjkFont);
 
@@ -235,9 +241,13 @@ public static class HsfService
                     List<string> missing = new List<string>();
                     if (!info.Addon64Ready) missing.Add("hsf.addon64");
                     if (!info.Addon32Ready) missing.Add("hsf.addon32");
+                    if (!File.Exists(fontAddon64)) missing.Add("HSF-Font.addon64");
+                    if (!File.Exists(fontAddon32)) missing.Add("HSF-Font.addon32");
                     if (!info.OriginalAddon64Ready) missing.Add("Original\\hsf.addon64");
                     if (!info.OriginalAddon32Ready) missing.Add("Original\\hsf.addon32");
                     if (!File.Exists(streamline)) missing.Add("HSF_streamline\\nvngx_dlssg.dll");
+                    if (!File.Exists(xessFg)) missing.Add("HSF_streamline\\libxess_fg.dll");
+                    if (!File.Exists(xell)) missing.Add("HSF_streamline\\libxell.dll");
                     if (!File.Exists(fx)) missing.Add("reshade-shaders\\Shaders\\HSF.fx");
                     if (!File.Exists(ini)) missing.Add("HSF.ini");
                     if (!info.ReShade64Ready) missing.Add("ReShade\\dxgi_x64.dll");
@@ -329,12 +339,15 @@ public static class HsfService
                 status.InstalledLanguage = "zh-CN";
         }
         bool anyHsfAddon = File.Exists(Path.Combine(installDir, "hsf.addon64")) || File.Exists(Path.Combine(installDir, "hsf.addon32"));
+        bool fontAddon = File.Exists(Path.Combine(installDir, "HSF-Font.addon64")) ||
+            File.Exists(Path.Combine(installDir, "HSF-Font.addon32"));
         bool streamline = File.Exists(Path.Combine(installDir, "HSF_streamline", "nvngx_dlssg.dll"));
         bool fx = File.Exists(Path.Combine(installDir, "reshade-shaders", "Shaders", "HSF.fx"));
         bool ini = File.Exists(Path.Combine(installDir, "HSF.ini"));
         bool manifest = File.Exists(Path.Combine(status.BackupPath, "install.json"));
 
-        status.Installed = ownAddon && streamline && fx && ini && manifest;
+        status.Installed = ownAddon && streamline && fx && ini && manifest &&
+            (status.InstalledLanguage != "zh-CN" || fontAddon);
         status.Partial = (anyHsfAddon || manifest) && !status.Installed;
         status.HsfVersion = status.Installed ? HsfVersion : "";
         status.LanguageMismatch = status.Installed &&
@@ -568,6 +581,16 @@ public static class HsfService
                 addonSource,
                 Path.Combine(installDir, addonName),
                 installDir, backupFilesDir, manifest);
+
+            // 2b) 中文菜单还要 HSF-Font：ReShade 6.8 的 ImGui 默认字体不含中文，HSF 自绘标签会变方块。
+            if (!englishMenu)
+            {
+                string fontAddonName = status.Is64Bit ? "HSF-Font.addon64" : "HSF-Font.addon32";
+                CopyFileWithBackup(
+                    Path.Combine(PatchRoot, fontAddonName),
+                    Path.Combine(installDir, fontAddonName),
+                    installDir, backupFilesDir, manifest);
+            }
 
             // 3) HSF_streamline
             CopyDirectoryWithBackup(

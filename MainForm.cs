@@ -138,7 +138,7 @@ public class MainForm : Form
         catch
         {
         }
-        BackColor = _settings.DarkMode ? Color.FromArgb(0x1B, 0x1B, 0x19) : Color.FromArgb(0xF5, 0xF5, 0xF2);
+        BackColor = _settings.DarkMode ? Color.FromArgb(0x13, 0x18, 0x14) : Color.FromArgb(0xF3, 0xF8, 0xF2);
         // 给 WebView2 留出 6px 边框：WebView2 是独立子窗口，会盖住客户区并吞掉
         // WM_NCHITTEST；留边后鼠标落在窗体自身，才能命中四边缩放。
         Padding = new Padding(6);
@@ -1120,12 +1120,13 @@ public class MainForm : Form
 
         if (method == "mfg")
         {
+            // 旧版安装识别：安装选项已不再提供 2.0.0，这里只拦住旧配置直接叠 MFG。
             if (game.Dlss5Enabled && game.GitcVersion == "2.0.0")
             {
                 string? warn = await ShowChoiceAsync(
                     Lang("兼容性提醒", "Compatibility warning"),
-                    Lang("当前游戏已开启 GITC DLSS5 2.0.0。MFG 方案与 2.0.0 同时开启会导致游戏崩溃，建议先还原 DLSS5 或改用 SM86 方案。仍要继续安装 MFG 吗？",
-                        "GITC DLSS5 2.0.0 is currently enabled for this game. Enabling MFG and 2.0.0 together will crash the game. Restore DLSS5 first or switch to the SM86 scheme. Continue installing MFG anyway?"),
+                    Lang("检测到旧版 GITC DLSS5 安装。旧版与 MFG 方案同时开启会导致游戏崩溃，建议先还原 DLSS5 并重装 2.1.0，或改用 SM86 方案。仍要继续安装 MFG 吗？",
+                        "A legacy GITC DLSS5 installation was detected. Enabling MFG with it will crash the game. Restore DLSS5 and install 2.1.0, or switch to the SM86 scheme. Continue installing MFG anyway?"),
                     new List<(string, string, string)>
                     {
                         ("go", Lang("仍要继续", "Continue anyway"), Lang("自行承担崩溃风险", "You accept the crash risk")),
@@ -1196,7 +1197,7 @@ public class MainForm : Form
             if (restored)
             {
                 game.Dlss5Enabled = false;
-                game.GitcVersion = "1.7.0";
+                game.GitcVersion = FilePatcher.CurrentGitcVersion;
                 SaveGames();
                 PushGames();
                 PostSettings();
@@ -1218,36 +1219,6 @@ public class MainForm : Form
                     "GITC DLSS5 only supports NVIDIA RTX graphics cards." + (gpu.IsAmd ? "\n\nFor AMD GPUs, open the Patches\\AMD方案 folder in the app directory and use the standalone NeuralHub tool." : "")),
                 new List<(string, string, string)> { ("ok", Lang("知道了", "Got it"), "") });
             return;
-        }
-
-        string? version = await ShowChoiceAsync(
-            Lang("选择 GITC DLSS5 版本", "Choose a GITC DLSS5 version"),
-            Lang("两个版本安装方式相同，可随时还原后换版本", "Both versions install the same way; you can restore and switch at any time"),
-            new List<(string, string, string)>
-            {
-                ("1.7.0", Lang("1.7.0（兼容性最广）", "1.7.0 (widest compatibility)"), Lang("与 MFG 1.7.0 / 1.7.1 都能同时开启，但缺少新版本功能", "Works alongside MFG 1.7.0 / 1.7.1, but lacks newer features")),
-                ("2.0.0", Lang("2.0.0（功能更多）", "2.0.0 (more features)"), Lang("与 MFG 1.7.1 冲突会崩溃，但与 SM86 方案不冲突", "Conflicts with MFG 1.7.1 and crashes, but works with the SM86 scheme"))
-            });
-        if (version == null)
-        {
-            return;
-        }
-
-        if (version == "2.0.0" && game.FrameGenEnabled)
-        {
-            string? warn = await ShowChoiceAsync(
-                Lang("兼容性提醒", "Compatibility warning"),
-                Lang("当前游戏已开启多帧生成。GITC DLSS5 2.0.0 与 MFG 1.7.1 存在冲突，同时开启会导致游戏崩溃；如果多帧生成用的是 SM86 方案可以忽略此提醒。仍要继续安装 2.0.0 吗？",
-                    "Frame generation is currently enabled for this game. GITC DLSS5 2.0.0 conflicts with MFG 1.7.1 and crashes when both are enabled; if frame generation uses the SM86 scheme, ignore this warning. Continue installing 2.0.0 anyway?"),
-                new List<(string, string, string)>
-                {
-                    ("go", Lang("仍要继续", "Continue anyway"), Lang("自行承担崩溃风险", "You accept the crash risk")),
-                    ("no", Lang("取消安装", "Cancel"), Lang("返回列表", "Return to the list"))
-                });
-            if (warn != "go")
-            {
-                return;
-            }
         }
 
         string? api = await ShowChoiceAsync(
@@ -1320,7 +1291,7 @@ public class MainForm : Form
         try
         {
             installed = await Task.Run(() =>
-                FilePatcher.InstallGITCDLSS5_Base(game, api, installSubDir, is32bit, version));
+                FilePatcher.InstallGITCDLSS5_Base(game, api, installSubDir, is32bit));
         }
         catch (Exception ex)
         {
@@ -1340,11 +1311,11 @@ public class MainForm : Form
         if (nrOk)
         {
             game.Dlss5Enabled = true;
-            game.GitcVersion = version;
+            game.GitcVersion = FilePatcher.CurrentGitcVersion;
             SaveGames();
             PushGames();
             PostSettings();
-            PostStatus($"GITC DLSS5 {version} 安装成功，进游戏按 Home 打开菜单并手动开启 NR（默认关闭）");
+            PostStatus($"GITC DLSS5 {FilePatcher.CurrentGitcVersion} 安装成功，进游戏按 Home 打开菜单并手动开启 NR（默认关闭）");
         }
         else
         {
@@ -2217,7 +2188,7 @@ public class MainForm : Form
         catch
         {
         }
-        BackColor = dark ? Color.FromArgb(0x1B, 0x1B, 0x19) : Color.FromArgb(0xF5, 0xF5, 0xF2);
+        BackColor = dark ? Color.FromArgb(0x13, 0x18, 0x14) : Color.FromArgb(0xF3, 0xF8, 0xF2);
         _web.DefaultBackgroundColor = _settings.BackdropType == 5 ? Color.Transparent : BackColor;
     }
 
@@ -2503,7 +2474,7 @@ public class MainForm : Form
             string apiBase = GetGithubReleasesApi(githubUrl);
             using HttpClient client = new HttpClient();
             client.Timeout = TimeSpan.FromSeconds(30);
-            client.DefaultRequestHeaders.UserAgent.ParseAdd("DLSSFrameGenEnabler-WebUI/1.75");
+            client.DefaultRequestHeaders.UserAgent.ParseAdd("DLSSFrameGenEnabler-WebUI/1.77.1");
 
             string releasesJson = await client.GetStringAsync(apiBase + "?per_page=20");
             using JsonDocument doc = JsonDocument.Parse(releasesJson);
@@ -2556,7 +2527,7 @@ public class MainForm : Form
             {
                 using HttpClient latestClient = new HttpClient();
                 latestClient.Timeout = TimeSpan.FromSeconds(30);
-                latestClient.DefaultRequestHeaders.UserAgent.ParseAdd("DLSSFrameGenEnabler-WebUI/1.60");
+                latestClient.DefaultRequestHeaders.UserAgent.ParseAdd("DLSSFrameGenEnabler-WebUI/1.77.1");
                 using JsonDocument latestDoc = JsonDocument.Parse(
                     await latestClient.GetStringAsync(apiBase + "/latest"));
                 release = latestDoc.RootElement.Clone();
@@ -2921,7 +2892,7 @@ public class MainForm : Form
             }
             using HttpClient client = new HttpClient();
             client.Timeout = TimeSpan.FromMinutes(120);
-            client.DefaultRequestHeaders.UserAgent.ParseAdd("DLSSFrameGenEnabler-WebUI/1.75");
+            client.DefaultRequestHeaders.UserAgent.ParseAdd("DLSSFrameGenEnabler-WebUI/1.77.1");
 
             using HttpRequestMessage request = new HttpRequestMessage(HttpMethod.Get, job.DownloadUrl);
             if (job.DownloadedBytes > 0)
@@ -3566,10 +3537,14 @@ public class MainForm : Form
             ["FrameGeneration.Engine"] = Sm86Str(cfg, "FrameGeneration.Engine", "DLSS"),
             ["FrameGeneration.MaxGeneratedFrames"] = Sm86Int(cfg, "FrameGeneration.MaxGeneratedFrames", 3).ToString(),
             ["DLSSG.Optimized"] = Math.Clamp(Sm86Int(cfg, "DLSSG.Optimized", 1), 0, 3).ToString(),
+            ["DLSSG.Mode"] = Sm86Str(cfg, "DLSSG.Mode", "Quality"),
             ["DLSSG.Preset"] = Sm86Str(cfg, "DLSSG.Preset", "A"),
             ["SuperResolution.Mode"] = Sm86Str(cfg, "SuperResolution.Mode", "Off"),
+            ["RayReconstruction.Mode"] = Sm86Str(cfg, "RayReconstruction.Mode", "Off"),
+            ["Debug.DebugHud"] = Sm86Int(cfg, "Debug.DebugHud", 0) != 0 ? "1" : "0",
             ["Logging.Level"] = Math.Clamp(Sm86Int(cfg, "Logging.Level", 1), 0, 3).ToString(),
             ["Logging.FrameTiming"] = Sm86Int(cfg, "Logging.FrameTiming", 0) != 0 ? "1" : "0",
+            ["XeSSFG.Mode"] = Sm86Str(cfg, "XeSSFG.Mode", "Quality"),
             ["XeSSFG.FlowResolution"] = Sm86Str(cfg, "XeSSFG.FlowResolution", "Middle"),
             ["XeSSFG.UseHudless"] = Sm86Str(cfg, "XeSSFG.UseHudless", "Auto")
         };
@@ -5774,3 +5749,5 @@ public class MainForm : Form
     [DllImport("dwmapi.dll")]
     private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int value, int size);
 }
+
+

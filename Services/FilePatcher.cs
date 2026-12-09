@@ -3,17 +3,39 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Security.Cryptography;
 using DLSSFrameGenEnabler_WinUI3.Models;
 
 namespace DLSSFrameGenEnabler_WinUI3.Services;
 
 public class FilePatcher
 {
+	public const string CurrentGitcVersion = "2.1.0";
+	public const string CurrentMfgVersion = "1.7.3";
+	public const string CurrentSm86Version = "0.4.3-bugfix2";
+
 	private static readonly string PatchesBaseDir = Path.Combine(AppContext.BaseDirectory, "Patches");
 
-	// SM86 方案自带的 6 个代理名，以及它们出厂时的文件大小（用来认人，避免误删同名的其它 MOD）
+	// SM86 方案自带的 6 个代理名。0.4.2 及更早版本按出厂大小识别；0.4.3 / 0.4.3-bugfix2 重新签名后大小变了，改用 SHA-256 识别。
 	private static readonly string[] Sm86ProxyNames = new string[6] { "version.dll", "winmm.dll", "dbghelp.dll", "dinput8.dll", "dxgi.dll", "d3d12.dll" };
-	private static readonly long[] Sm86ProxySizes = new long[5] { 815240L, 825992L, 832648L, 814216L, 815752L };
+	private static readonly long[] Sm86LegacyProxySizes = new long[5] { 815240L, 825992L, 832648L, 814216L, 815752L };
+	private static readonly HashSet<string> Sm86ProxyHashes = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+	{
+		// 0.4.3-bugfix2
+		"898190FE1521027CD6B3A2A881A2558A993BE7DBF9C94EC90C6128E36F634A56", // version.dll
+		"9CF203B93F44AA7284754DA158478A936159108649A12DADACAC5D5253D6633A", // winmm.dll
+		"2CBA23E57AE093CE75FCBF481F0F5728D68ED4F6F403D35767F431B157E73E11", // dbghelp.dll
+		"680C1E79D975FCA26D69F3BD70DF3566E2A3147CB15DFCD14A9742288D29A1F6", // dinput8.dll
+		"AD285FB517531015A03D3BCD3DB259BC55DBA5B5A88E76AE73C7649300AEBA32", // dxgi.dll
+		"7536016434951D8D32EBBEA1D206B3369FADB0CFDD93B75DC9227037DB0994CC", // d3d12.dll
+		// 0.4.3 原版，保留识别以兼容覆盖升级
+		"DB33D7C17ABBE52C0F67A6EFCCB22831221535368B93D7DA174512D53C91D5B6", // version.dll
+		"4280A3FEEF70D8BDFBBB4CCCAABA4B9B9F281ACFD406618842B633C84ED95734", // winmm.dll
+		"3D5CDFA3AC304D11E3DD660FEC7D79EA748EE5728DE8A4BE46378A2A4B966B88", // dbghelp.dll
+		"2665009C2C35E8DC54F90DA2C593A47D0ECFE53EC5321D8C54AE6DD4A8F9A156", // dinput8.dll
+		"48E80B6D12B1C0AB9F999E5CDF3C114DFE9307375C88CB12DA89DEACAA93C75B", // dxgi.dll
+		"606C2A0AC30A5AE84C880B591148EFEA58D0215B23ADEEA84685B74A0B86E8C4"  // d3d12.dll
+	};
 
 	private static readonly string SharedPatchDir = Path.Combine(PatchesBaseDir, "_Shared");
 
@@ -1324,7 +1346,7 @@ private static string? FindNvngxDlss(string gamePath, string exeDir, bool skipEx
 				}
 			}
 
-			// 3. 新增 version.dll（MFGUnlocker v1.7.2）
+			// 3. 新增 version.dll（MFGUnlocker v1.7.3）
 			string versionPath = Path.Combine(exeDir, "version.dll");
 			bool versionExists = File.Exists(versionPath);
 			if (versionExists)
@@ -1393,11 +1415,11 @@ private static string? FindNvngxDlss(string gamePath, string exeDir, bool skipEx
 	}
 
 	/// <summary>
-	/// 高级模式 - SM86 方案（dlssg_for_sm86 0.4.2）
+	/// 高级模式 - SM86 方案（dlssg_for_sm86 0.4.3-bugfix2）
 	/// 把 version.dll、dlssg_sm86.ini 和整个 dlssg_sm86\ 目录放到渲染 exe 同目录。
 	/// 与 MFG 方案互斥：两者都占用 version.dll 代理位，只能二选一。
 	/// </summary>
-	/// <summary>判断某个 DLL 是不是 SM86 自带的代理程序（按出厂文件大小识别，避免误删 ReShade 等同名 DLL）。</summary>
+	/// <summary>判断某个 DLL 是不是 SM86 自带的代理程序（旧版按大小，0.4.3 / 0.4.3-bugfix2 起按 SHA-256），避免误删 ReShade 等同名 DLL。</summary>
 	public static bool IsSm86ProxyFile(string path)
 	{
 		try
@@ -1407,14 +1429,20 @@ private static string? FindNvngxDlss(string gamePath, string exeDir, bool skipEx
 				return false;
 			}
 			long length = new FileInfo(path).Length;
-			foreach (long size in Sm86ProxySizes)
+			foreach (long size in Sm86LegacyProxySizes)
 			{
 				if (length == size)
 				{
 					return true;
 				}
 			}
-			return false;
+			if (length < 700_000L || length > 1_000_000L)
+			{
+				return false;
+			}
+			using FileStream stream = File.OpenRead(path);
+			string hash = Convert.ToHexString(SHA256.HashData(stream));
+			return Sm86ProxyHashes.Contains(hash);
 		}
 		catch
 		{
@@ -1437,7 +1465,7 @@ private static string? FindNvngxDlss(string gamePath, string exeDir, bool skipEx
 
 	/// <summary>
 	/// 把 SM86 的代理从当前那个换成指定的那个（一次只留一个）。
-	/// 只删按出厂大小认出来的 SM86 代理；目标位置已有别的 MOD 的同名 DLL 时拒绝并说明，不动它。
+	/// 只删能认出来的 SM86 代理（旧版按大小，0.4.3 / 0.4.3-bugfix2 起按 SHA-256）；目标位置已有别的 MOD 的同名 DLL 时拒绝并说明，不动它。
 	/// </summary>
 	public static bool SwitchSm86Proxy(string exeDir, string proxyName, out string error)
 	{
@@ -1599,7 +1627,7 @@ private static string? FindNvngxDlss(string gamePath, string exeDir, bool skipEx
 	/// <param name="api">渲染API：dx12 / dx9 / vulkan</param>
 	/// <param name="installSubDir">安装子目录，比如起源引擎填"bin"，默认空</param>
 	/// <param name="is32bit">游戏是否为32位，默认false（64位）</param>
-	public static bool InstallGITCDLSS5_Base(GameInfo game, string api, string installSubDir = "", bool is32bit = false, string gitcVersion = "1.7.0")
+	public static bool InstallGITCDLSS5_Base(GameInfo game, string api, string installSubDir = "", bool is32bit = false)
 	{
 		try
 		{
@@ -1656,35 +1684,7 @@ private static string? FindNvngxDlss(string gamePath, string exeDir, bool skipEx
 			// 记录新增的主dll，还原时按清单删除；若同名文件原本存在，前面CopyDirectory已备份
 			RecordAddedFile(backupDir, dllDest);
 
-			// 2.0.0 版本：用 versions\2.0.0 里的新版 addon 与 Uplift 着色器覆盖 1.7.0 基础文件。
-			// 这些路径在 CopyDirectory 阶段已经备份/登记过，这里直接覆盖，不能再备份一次，否则还原会恢复成 1.7.0 文件。
-			if (!string.IsNullOrEmpty(gitcVersion) && gitcVersion != "1.7.0")
-			{
-				string versionDir = GetPatchDir($"GITC-DLSS5补丁\\versions\\{gitcVersion}");
-				if (Directory.Exists(versionDir))
-				{
-					foreach (string name in new[] { "gitc-uplift.addon64", "gitc-uplift.addon32", "gitc-uplift-helper64.exe" })
-					{
-						string srcFile = Path.Combine(versionDir, name);
-						if (File.Exists(srcFile))
-						{
-							File.Copy(srcFile, Path.Combine(targetDir, name), overwrite: true);
-						}
-					}
-					string shaderDir = Path.Combine(targetDir, "reshade-shaders", "Shaders");
-					if (Directory.Exists(shaderDir))
-					{
-						foreach (string name in new[] { "Uplift.fx", "UpliftMask.fx" })
-						{
-							string srcFile = Path.Combine(versionDir, name);
-							if (File.Exists(srcFile))
-							{
-								File.Copy(srcFile, Path.Combine(shaderDir, name), overwrite: true);
-							}
-						}
-					}
-				}
-			}
+			// GITC DLSS5 2.1.0 已直接内置在基础 dx12 目录中；不再按版本覆盖，安装选项也不再保留 1.7.0 / 2.0.0。
 
 			// RE引擎游戏自动适配：检测到re_chunk_000.pak就额外复制RE框架dinput8.dll绕过完整性检查
 			if (GameScanner.CheckREEngine(gamePath))
@@ -2692,7 +2692,7 @@ try
 		File.Delete(sm86IniBak);
 		num2++;
 	}
-	// 代理 DLL 可能被换成 winmm / dbghelp / dinput8 / dxgi / d3d12：按出厂大小认出来再删，避免误删同名 MOD
+	// 代理 DLL 可能被换成 winmm / dbghelp / dinput8 / dxgi / d3d12：按大小或 SHA-256 认出来再删，避免误删同名 MOD
 	foreach (string proxyName in Sm86ProxyNames)
 	{
 		string proxyPath = Path.Combine(exeDir, proxyName);

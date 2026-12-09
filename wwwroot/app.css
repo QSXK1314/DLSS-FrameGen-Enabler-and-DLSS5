@@ -2315,3 +2315,226 @@ html[data-theme="dark"] .sm-badge.bad { background: #3b2429; color: #efb6c1; }
   .capture-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   #captureWindowTitle { max-width: 100%; }
 }
+
+/* ================= 白绿 / 黑绿统一主题 ================= */
+/* 所有预览、选择、弹窗选项的高亮统一为主页小按钮的绿色描边 + 外发光。 */
+:root {
+  --bg: #f3f8f2;
+  --card: #ffffff;
+  --line: #e1ebe0;
+  --text: #1f2a21;
+  --text-2: #657266;
+  --text-3: #96a397;
+  --chip: #edf5ee;
+  --chip-hover: #e3eee5;
+  --accent: #5fbe73;
+  --on: #2e7d4f;
+  --outline-bg: #edf7ef;
+  --outline-line: #bfe3c8;
+  --outline-text: #2f6b42;
+  --card-2: #f8fbf7;
+  --hover: #edf5ee;
+  --line-soft: #eef5ee;
+  --scroll: #cbd9cc;
+  --mask-bg: rgba(243, 248, 242, 0.82);
+  --switch-off: #dfe8df;
+}
+
+html[data-theme="dark"] {
+  --bg: #131814;
+  --card: #1b221c;
+  --line: #2d392f;
+  --text: #e8f0e8;
+  --text-2: #b1bfb2;
+  --text-3: #7e8d80;
+  --chip: #242e25;
+  --chip-hover: #2e3a30;
+  --accent: #6cc97f;
+  --on: #8bd79f;
+  --on-bg: #1f3426;
+  --outline-bg: #1f3025;
+  --outline-line: #3b5d45;
+  --outline-text: #a9ddb8;
+  --card-2: #1f2720;
+  --hover: #283329;
+  --line-soft: #252f27;
+  --scroll: #3d4a3f;
+  --mask-bg: rgba(10, 14, 11, 0.78);
+  --switch-off: #334035;
+}
+
+/* 弹窗选项：和 .mini 小按钮完全一致的绿色 hover / focus */
+.dlg-option {
+  background: var(--card-2);
+  border-color: var(--line);
+  transition: border-color 0.18s ease, background 0.18s ease, color 0.18s ease, box-shadow 0.18s ease, transform 0.18s ease;
+}
+.dlg-option:hover,
+.dlg-option:focus,
+.dlg-option:focus-visible {
+  outline: none;
+  border-color: #62c47a;
+  background: linear-gradient(180deg, #ffffff 0%, #e9f7ec 100%);
+  box-shadow: 0 0 0 2px rgba(95, 190, 115, 0.22), 0 5px 18px rgba(95, 190, 115, 0.30), inset 0 0 0 1px rgba(255, 255, 255, 0.75);
+  transform: translateY(-1px);
+}
+.dlg-option:active {
+  border-color: #5fbe73;
+  background: linear-gradient(180deg, #f1fbf3 0%, #d9f2df 100%);
+  box-shadow: 0 0 0 2px rgba(95, 190, 115, 0.18);
+  transform: none;
+}
+.dlg-option:hover .opt-desc,
+.dlg-option:focus .opt-desc { color: #4f7659; }
+.opt-icon { background: var(--chip); }
+
+html[data-theme="dark"] .dlg-option {
+  background: var(--card-2);
+  border-color: var(--line);
+}
+html[data-theme="dark"] .dlg-option:hover,
+html[data-theme="dark"] .dlg-option:focus,
+html[data-theme="dark"] .dlg-option:focus-visible {
+  outline: none;
+  border-color: #91e6a5;
+  background: linear-gradient(180deg, #3a5d43 0%, #284634 100%);
+  color: #f0fff4;
+  box-shadow: 0 0 0 2px rgba(139, 215, 159, 0.38), 0 0 24px rgba(108, 201, 127, 0.55), inset 0 0 12px rgba(160, 255, 180, 0.10);
+  transform: translateY(-1px);
+}
+html[data-theme="dark"] .dlg-option:active {
+  background: linear-gradient(180deg, #34563e 0%, #233e2e 100%);
+  box-shadow: 0 0 0 2px rgba(139, 215, 159, 0.24), inset 0 2px 8px rgba(0, 0, 0, 0.28);
+  transform: none;
+}
+html[data-theme="dark"] .dlg-option:hover .opt-desc,
+html[data-theme="dark"] .dlg-option:focus .opt-desc { color: #c4e5cb; }
+
+/* 主页 DLSS5 小按钮改为绿色，避免蓝绿两套高亮 */
+.mini.dlss.on { background: #e9f4ec; border-color: #cfe6d6; color: var(--on); }
+.mini.dlss.on:hover {
+  background: linear-gradient(180deg, #f7fff9 0%, #d9f2df 100%);
+  border-color: #7bd092;
+  color: #1c6537;
+  box-shadow: 0 0 0 2px rgba(95, 190, 115, 0.24), 0 4px 18px rgba(95, 190, 115, 0.38);
+}
+html[data-theme="dark"] .mini.dlss.on { background: var(--on-bg); border-color: #2c4a36; color: var(--on); }
+html[data-theme="dark"] .mini.dlss.on:hover {
+  background: linear-gradient(180deg, #3a5d43 0%, #284634 100%);
+  border-color: #91e6a5;
+  color: #f0fff4;
+  box-shadow: 0 0 0 2px rgba(139, 215, 159, 0.36), 0 0 24px rgba(108, 201, 127, 0.55), inset 0 0 12px rgba(160, 255, 180, 0.10);
+  text-shadow: 0 0 8px rgba(190, 255, 205, 0.45);
+}
+
+/* 下拉、输入框、页签、备份项等焦点统一绿色 */
+.pill.outline:hover { background: #e4f2e7; }
+html[data-theme="dark"] .pill.outline:hover { background: #25382a; }
+.cfg-select:focus { border-color: var(--outline-line); background: var(--card-2); box-shadow: 0 0 0 3px rgba(95, 190, 115, 0.14); }
+.sel-btn:hover { border-color: #9ed3aa; }
+.sel.open .sel-btn { border-color: #62c47a; box-shadow: 0 0 0 3px rgba(95, 190, 115, 0.16); }
+.sel-opt:hover { background: #e9f4ec; color: #1d5b2e; }
+.sel-opt.active { background: #e9f4ec; color: #1d5b2e; }
+html[data-theme="dark"] .sel-opt:hover,
+html[data-theme="dark"] .sel-opt.active { background: #20362a; color: #b9e9c4; }
+.tool-select:focus,
+.tool-input:focus,
+.tool-area:focus { border-color: var(--outline-line); box-shadow: 0 0 0 3px rgba(95, 190, 115, 0.14); }
+
+/* 其余残留蓝色高亮统一改为绿色 */
+.sm-quality-callout { border-color: var(--outline-line); background: var(--outline-bg); color: var(--outline-text); }
+.fg-choice-icon.hsf { background: #e9f4ec; color: #2e7d4f; }
+html[data-theme="dark"] .fg-choice-icon.hsf { background: #1f3426; color: #8bd79f; }
+.fg-choice-icon.capture { background: #e6f6f1; color: #2f7a62; }
+html[data-theme="dark"] .fg-choice-icon.capture { background: #1b312b; color: #8fd9bf; }
+.spinner { border-color: #dceee0; border-top-color: var(--accent); }
+html[data-theme="dark"] .spinner { border-color: #2b3a2e; border-top-color: var(--accent); }
+html[data-theme="dark"] .download-empty-icon { background: var(--chip); color: var(--outline-text); }
+
+/* 弹窗容器：白绿 / 黑绿描边与阴影 */
+.modal {
+  border-color: #d7e9da;
+  box-shadow: 0 24px 64px rgba(27, 52, 33, 0.20), 0 0 0 1px rgba(95, 190, 115, 0.08);
+}
+html[data-theme="dark"] .modal {
+  border-color: #2f4434;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(108, 201, 127, 0.12), 0 0 34px rgba(108, 201, 127, 0.10);
+}
+
+/* 遮罩层：柔化边缘，弹窗出现时轻微淡入上浮，避免突然砸在脸上 */
+.modal-mask {
+  background: rgba(24, 38, 28, 0.20);
+  backdrop-filter: blur(3px) saturate(1.04);
+}
+html[data-theme="dark"] .modal-mask { background: rgba(4, 9, 6, 0.58); }
+.modal-mask:not(.hidden) { animation: dfgeMaskIn 0.16s ease-out both; }
+.modal-mask:not(.hidden) .modal { animation: dfgeModalIn 0.22s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+@keyframes dfgeMaskIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes dfgeModalIn {
+  from { opacity: 0; transform: translateY(7px) scale(0.985); }
+  to { opacity: 1; transform: none; }
+}
+
+/* 取消按钮不再单独占一整条底栏，改成轻量描边按钮跟随内容右下角 */
+.modal-foot {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 0;
+  background: transparent;
+}
+/* 给滚动容器留出内边距，避免第一项/最后一项的绿色描边和发光被 overflow 裁掉 */
+.modal-options {
+  margin-top: 11px;
+  padding: 4px 8px 2px 4px;
+}
+.bk-list { padding: 4px; }
+.game-list { padding-top: 6px; }
+#modalCancel {
+  padding: 6px 12px;
+  background: transparent;
+  border: 0;
+  border-radius: 8px;
+  color: var(--text-2);
+  box-shadow: none;
+}
+#modalCancel:hover {
+  background: #e9f4ec;
+  border-color: #9ed3aa;
+  color: #1d5b2e;
+  box-shadow: 0 0 0 2px rgba(95, 190, 115, 0.12);
+}
+html[data-theme="dark"] #modalCancel {
+  background: transparent;
+  border-color: var(--line);
+  color: var(--text-2);
+}
+html[data-theme="dark"] #modalCancel:hover {
+  background: #20362a;
+  border-color: #477a55;
+  color: #c7f1d1;
+  box-shadow: 0 0 0 2px rgba(108, 201, 127, 0.12);
+}
+
+/* 导航、游戏卡片、右键菜单也统一为绿色选中/悬停 */
+.nav-item.active {  background: #e9f4ec;
+  color: #1d5b2e;
+  box-shadow: 0 4px 14px rgba(95, 190, 115, 0.18), 0 1px 2px rgba(30, 60, 35, 0.06);
+}
+html[data-theme="dark"] .nav-item.active {
+  background: #20362a;
+  color: #c7f1d1;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.42), 0 0 0 1px rgba(108, 201, 127, 0.12);
+}
+.game-card:hover {
+  border-color: #9ed3aa;
+  box-shadow: 0 8px 24px rgba(95, 190, 115, 0.14);
+}
+html[data-theme="dark"] .game-card:hover {
+  border-color: #477a55;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.34), 0 0 0 1px rgba(108, 201, 127, 0.10);
+}
+.ctx-item:hover { background: #e9f4ec; color: #1d5b2e; }
+html[data-theme="dark"] .ctx-item:hover { background: #20362a; color: #c7f1d1; }

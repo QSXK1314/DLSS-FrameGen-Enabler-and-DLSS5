@@ -10,9 +10,9 @@
     <EnableSourceControlManagerQueries>false</EnableSourceControlManagerQueries>
     <PublishRepositoryUrl>false</PublishRepositoryUrl>
     <EmbedUntrackedSources>false</EmbedUntrackedSources>
-    <Version>1.75.0.0</Version>
-    <FileVersion>1.75.0.0</FileVersion>
-    <ProductVersion>1.75.0.0</ProductVersion>
+    <Version>1.77.1.0</Version>
+    <FileVersion>1.77.1.0</FileVersion>
+    <ProductVersion>1.77.1.0</ProductVersion>
     <AssemblyTitle>DLSS 多帧生成 + DLSS5 开启工具（测试版）</AssemblyTitle>
     <ApplicationIcon>app.ico</ApplicationIcon>
   </PropertyGroup>
@@ -38,3 +38,4 @@
     <Copy SourceFiles="@(CaptureHostFiles)" DestinationFiles="@(CaptureHostFiles->'$(PublishDir)CaptureHost\%(RecursiveDir)%(Filename)%(Extension)')" />
   </Target>
 </Project>
+
