@@ -57,9 +57,11 @@ public class MainForm : Form
     private bool _hsfRefreshPending;
     private int _dialogSeq;
     private DownloadJob? _downloadJob;
+    private readonly string _installRoot;
     private readonly Dictionary<string, LaunchPadDownloadJob> _hsfLaunchPadJobs =
         new Dictionary<string, LaunchPadDownloadJob>();
     private readonly System.Windows.Forms.Timer _windowAnimTimer = new System.Windows.Forms.Timer();
+    private readonly System.Windows.Forms.Timer _captureLifecycleTimer = new System.Windows.Forms.Timer();
     private DateTime _windowAnimStart;
     private Rectangle _windowAnimFrom;
     private Rectangle _windowAnimTo;
@@ -67,6 +69,8 @@ public class MainForm : Form
     private bool _windowAnimating;
     private bool _windowMaximized;
     private Rectangle _windowRestoreBounds;
+    private bool _captureWindowMinimized;
+    private bool _captureOverlayHotkeyRegistered;
 
     private static readonly string OfficialGamesPath = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
@@ -97,11 +101,18 @@ public class MainForm : Form
         _demoCheckMode = demoCheck;
         _demoBetaMode = demoBeta;
         _demoBigMode = demoBig;
+        _installRoot = UpdateInstallService.DetectInstallRoot();
+        if (!string.Equals(_settings.InstallRoot, _installRoot, StringComparison.OrdinalIgnoreCase))
+        {
+            _settings.InstallRoot = _installRoot;
+            _settings.Save();
+        }
         Translator.CurrentLanguage = (AppLanguage)_settings.Language;
         if (_demoEnglishMode)
         {
             Translator.CurrentLanguage = AppLanguage.English;
         }
+        CaptureHostService.SyncMenuLanguage();
         Text = Translator.IsEnglish
             ? "Frame Gen + DLSS5 Enabler"
             : "多帧生成+DLSS5开启工具";
@@ -127,7 +138,7 @@ public class MainForm : Form
         catch
         {
         }
-        BackColor = _settings.DarkMode ? Color.FromArgb(0x1B, 0x1B, 0x19) : Color.FromArgb(0xF5, 0xF5, 0xF2);
+        BackColor = _settings.DarkMode ? Color.FromArgb(0x13, 0x18, 0x14) : Color.FromArgb(0xF3, 0xF8, 0xF2);
         // 给 WebView2 留出 6px 边框：WebView2 是独立子窗口，会盖住客户区并吞掉
         // WM_NCHITTEST；留边后鼠标落在窗体自身，才能命中四边缩放。
         Padding = new Padding(6);
@@ -140,7 +151,19 @@ public class MainForm : Form
         _windowAnimTimer.Interval = 15;
         _windowAnimTimer.Tick += WindowAnimTimer_Tick;
 
+        _captureLifecycleTimer.Interval = 1000;
+        _captureLifecycleTimer.Tick += CaptureLifecycleTimer_Tick;
+
         LoadGames();
+        try
+        {
+            // 启动时先执行一次旧配置迁移，保证外置捕获页首次打开就显示 F5Low + 4X，
+            // 而不是等到用户点击“开始捕获”才把旧的 3X 改回 4X。
+            CaptureHostService.ReadConfig();
+        }
+        catch
+        {
+        }
         Load += OnFormLoad;
         WriteStartupLog("MainForm 构造函数完成");
     }
@@ -160,14 +183,22 @@ public class MainForm : Form
             _ = DwmSetWindowAttribute(Handle, 33, ref pref, sizeof(int));
             int dark = _settings.DarkMode ? 1 : 0;
             _ = DwmSetWindowAttribute(Handle, 20, ref dark, sizeof(int));
+            _captureOverlayHotkeyRegistered = RegisterHotKey(
+                Handle, CaptureOverlayHotkeyId, MOD_CONTROL | MOD_SHIFT, VK_F9);
         }
         catch
         {
+            _captureOverlayHotkeyRegistered = false;
         }
     }
 
     private const int WM_NCHITTEST = 0x0084;
     private const int WM_SIZING = 0x0214;
+    private const int WM_HOTKEY = 0x0312;
+    private const int CaptureOverlayHotkeyId = 0x4F39; // Ctrl+Shift+F9
+    private const uint MOD_CONTROL = 0x0002;
+    private const uint MOD_SHIFT = 0x0004;
+    private const uint VK_F9 = 0x78;
     private const int WMSZ_LEFT = 1;
     private const int WMSZ_RIGHT = 2;
     private const int WMSZ_TOP = 3;
@@ -196,6 +227,12 @@ public class MainForm : Form
 
     protected override void WndProc(ref Message m)
     {
+        if (m.Msg == WM_HOTKEY && m.WParam.ToInt32() == CaptureOverlayHotkeyId)
+        {
+            _ = ToggleCaptureOverlayAsync();
+            return;
+        }
+
         // Windows 的原生边缘拖拽不会完全按 WinForms 的 MinimumSize 处理，
         // 这里在 WM_SIZING 阶段直接修正候选矩形，保证真实拖拽也不会小于最小尺寸。
         if (m.Msg == WM_SIZING
@@ -306,6 +343,16 @@ public class MainForm : Form
             return;
         }
         base.WndProc(ref m);
+    }
+
+    protected override void OnHandleDestroyed(EventArgs e)
+    {
+        if (_captureOverlayHotkeyRegistered)
+        {
+            try { UnregisterHotKey(Handle, CaptureOverlayHotkeyId); } catch { }
+            _captureOverlayHotkeyRegistered = false;
+        }
+        base.OnHandleDestroyed(e);
     }
 
     protected override void OnResize(EventArgs e)
@@ -718,6 +765,33 @@ public class MainForm : Form
             case "hsfOpenDocs":
                 OpenUrl("https://github.com/Capt-Hunter/HSF");
                 break;
+            case "captureRefresh":
+                PostCaptureState(root.TryGetProperty("windows", out JsonElement captureWindows) && captureWindows.GetBoolean());
+                break;
+            case "capturePickWindow":
+                _ = PickCaptureWindowAsync();
+                break;
+            case "captureStart":
+                _ = StartCaptureAsync(root);
+                break;
+            case "captureStop":
+                _ = StopCaptureAsync();
+                break;
+            case "captureApply":
+                _ = ApplyCaptureConfigAsync(root);
+                break;
+            case "captureMenu":
+                CaptureMenu();
+                break;
+            case "captureFocus":
+                CaptureFocus();
+                break;
+            case "captureOverlay":
+                _ = ToggleCaptureOverlayAsync();
+                break;
+            case "captureOpenLog":
+                OpenCaptureLog();
+                break;
             case "downloadLatest":
                 _ = DownloadFromGitHubAsync(_settings.GithubUrl);
                 break;
@@ -735,6 +809,9 @@ public class MainForm : Form
                 break;
             case "downloadClear":
                 ClearDownloadRecord(GetDownloadId(root));
+                break;
+            case "installDownloaded":
+                _ = InstallDownloadedUpdateAsync(GetDownloadId(root));
                 break;
             case "drag":
                 BeginDragMove();
@@ -1043,12 +1120,13 @@ public class MainForm : Form
 
         if (method == "mfg")
         {
+            // 旧版安装识别：安装选项已不再提供 2.0.0，这里只拦住旧配置直接叠 MFG。
             if (game.Dlss5Enabled && game.GitcVersion == "2.0.0")
             {
                 string? warn = await ShowChoiceAsync(
                     Lang("兼容性提醒", "Compatibility warning"),
-                    Lang("当前游戏已开启 GITC DLSS5 2.0.0。MFG 方案与 2.0.0 同时开启会导致游戏崩溃，建议先还原 DLSS5 或改用 SM86 方案。仍要继续安装 MFG 吗？",
-                        "GITC DLSS5 2.0.0 is currently enabled for this game. Enabling MFG and 2.0.0 together will crash the game. Restore DLSS5 first or switch to the SM86 scheme. Continue installing MFG anyway?"),
+                    Lang("检测到旧版 GITC DLSS5 安装。旧版与 MFG 方案同时开启会导致游戏崩溃，建议先还原 DLSS5 并重装 2.1.0，或改用 SM86 方案。仍要继续安装 MFG 吗？",
+                        "A legacy GITC DLSS5 installation was detected. Enabling MFG with it will crash the game. Restore DLSS5 and install 2.1.0, or switch to the SM86 scheme. Continue installing MFG anyway?"),
                     new List<(string, string, string)>
                     {
                         ("go", Lang("仍要继续", "Continue anyway"), Lang("自行承担崩溃风险", "You accept the crash risk")),
@@ -1119,7 +1197,7 @@ public class MainForm : Form
             if (restored)
             {
                 game.Dlss5Enabled = false;
-                game.GitcVersion = "1.7.0";
+                game.GitcVersion = FilePatcher.CurrentGitcVersion;
                 SaveGames();
                 PushGames();
                 PostSettings();
@@ -1141,36 +1219,6 @@ public class MainForm : Form
                     "GITC DLSS5 only supports NVIDIA RTX graphics cards." + (gpu.IsAmd ? "\n\nFor AMD GPUs, open the Patches\\AMD方案 folder in the app directory and use the standalone NeuralHub tool." : "")),
                 new List<(string, string, string)> { ("ok", Lang("知道了", "Got it"), "") });
             return;
-        }
-
-        string? version = await ShowChoiceAsync(
-            Lang("选择 GITC DLSS5 版本", "Choose a GITC DLSS5 version"),
-            Lang("两个版本安装方式相同，可随时还原后换版本", "Both versions install the same way; you can restore and switch at any time"),
-            new List<(string, string, string)>
-            {
-                ("1.7.0", Lang("1.7.0（兼容性最广）", "1.7.0 (widest compatibility)"), Lang("与 MFG 1.7.0 / 1.7.1 都能同时开启，但缺少新版本功能", "Works alongside MFG 1.7.0 / 1.7.1, but lacks newer features")),
-                ("2.0.0", Lang("2.0.0（功能更多）", "2.0.0 (more features)"), Lang("与 MFG 1.7.1 冲突会崩溃，但与 SM86 方案不冲突", "Conflicts with MFG 1.7.1 and crashes, but works with the SM86 scheme"))
-            });
-        if (version == null)
-        {
-            return;
-        }
-
-        if (version == "2.0.0" && game.FrameGenEnabled)
-        {
-            string? warn = await ShowChoiceAsync(
-                Lang("兼容性提醒", "Compatibility warning"),
-                Lang("当前游戏已开启多帧生成。GITC DLSS5 2.0.0 与 MFG 1.7.1 存在冲突，同时开启会导致游戏崩溃；如果多帧生成用的是 SM86 方案可以忽略此提醒。仍要继续安装 2.0.0 吗？",
-                    "Frame generation is currently enabled for this game. GITC DLSS5 2.0.0 conflicts with MFG 1.7.1 and crashes when both are enabled; if frame generation uses the SM86 scheme, ignore this warning. Continue installing 2.0.0 anyway?"),
-                new List<(string, string, string)>
-                {
-                    ("go", Lang("仍要继续", "Continue anyway"), Lang("自行承担崩溃风险", "You accept the crash risk")),
-                    ("no", Lang("取消安装", "Cancel"), Lang("返回列表", "Return to the list"))
-                });
-            if (warn != "go")
-            {
-                return;
-            }
         }
 
         string? api = await ShowChoiceAsync(
@@ -1243,7 +1291,7 @@ public class MainForm : Form
         try
         {
             installed = await Task.Run(() =>
-                FilePatcher.InstallGITCDLSS5_Base(game, api, installSubDir, is32bit, version));
+                FilePatcher.InstallGITCDLSS5_Base(game, api, installSubDir, is32bit));
         }
         catch (Exception ex)
         {
@@ -1263,11 +1311,11 @@ public class MainForm : Form
         if (nrOk)
         {
             game.Dlss5Enabled = true;
-            game.GitcVersion = version;
+            game.GitcVersion = FilePatcher.CurrentGitcVersion;
             SaveGames();
             PushGames();
             PostSettings();
-            PostStatus($"GITC DLSS5 {version} 安装成功，进游戏按 Home 打开菜单并手动开启 NR（默认关闭）");
+            PostStatus($"GITC DLSS5 {FilePatcher.CurrentGitcVersion} 安装成功，进游戏按 Home 打开菜单并手动开启 NR（默认关闭）");
         }
         else
         {
@@ -1433,7 +1481,7 @@ public class MainForm : Form
         await Task.Delay(700);
         try
         {
-            string js = "(function(){var b=document.querySelector('.nav-item[data-page=\"" + page + "\"]');if(b){b.click();}})()";
+            string js = "(function(){var b=document.querySelector('.nav-item[data-page=\"" + page + "\"]');if(b){b.click();return;}if(window.__beta&&window.__beta.page){window.__beta.page(\"" + page + "\");}})()";
             await _web.ExecuteScriptAsync(js);
             if (_demoScrollEnd)
             {
@@ -1457,8 +1505,456 @@ public class MainForm : Form
             isBeta = DLSSFrameGenEnabler_WinUI3.App.IsBeta,
             dataPath = StableGamesPath,
             dataDir = Path.GetDirectoryName(StableGamesPath) ?? "",
-            logPath = Path.Combine(AppContext.BaseDirectory, "error.log")
+            logPath = Path.Combine(AppContext.BaseDirectory, "error.log"),
+            installPath = _installRoot
         });
+    }
+
+    private void PostCaptureState(bool includeWindows)
+    {
+        CaptureHostService.CaptureSnapshot s = CaptureHostService.GetSnapshot(includeWindows);
+        if (!s.Running && _captureWindowMinimized)
+        {
+            // Host 自己退出（热键停止或崩溃）时，不能把主界面永久留在最小化状态。
+            RestoreMainWindowAfterCapture();
+        }
+        List<object> windows = new List<object>();
+        foreach (CaptureHostService.CaptureWindowInfo w in s.Windows)
+        {
+            windows.Add(new
+            {
+                hwnd = w.Hwnd,
+                pid = w.Pid,
+                process = w.ProcessName,
+                title = w.Title,
+                exe = w.ExePath,
+                width = w.Width,
+                height = w.Height,
+                minimized = w.Minimized,
+                icon = CaptureWindowIcon(w.ExePath)
+            });
+        }
+        PostJson(new
+        {
+            type = "captureState",
+            running = s.Running,
+            overlayHidden = s.OverlayHidden,
+            engineExists = s.EngineExists,
+            engineVersion = s.EngineVersion,
+            enginePath = s.EnginePath,
+            licenseOk = s.LicenseOk,
+            sourceOk = s.SourceOk,
+            pid = s.Pid,
+            windowTitle = s.WindowTitle,
+            statusFresh = s.StatusFresh,
+            refreshHz = Math.Round(s.RefreshHz, 1),
+            captureFps = Math.Round(s.CaptureFps, 1),
+            presentFps = Math.Round(s.PresentFps, 1),
+            dxgiFps = Math.Round(s.DxgiFps, 1),
+            presentMs = Math.Round(s.PresentMs, 2),
+            waitMs = Math.Round(s.WaitMs, 2),
+            interval = s.Interval,
+            focus = s.Focus,
+            capHint = s.CapHint,
+            capFps = Math.Round(s.CapFps, 1),
+            depthState = s.DepthState,
+            depthWidth = s.DepthWidth,
+            depthHeight = s.DepthHeight,
+            lastError = s.LastError,
+            config = new
+            {
+                frameGenMode = s.Config.FrameGenMode,
+                mfgCount = s.Config.MfgCount,
+                upscalerMode = s.Config.UpscalerMode,
+                upscale = s.Config.Upscale,
+                upscaleLevel = s.Config.UpscaleLevel,
+                presentMode = s.Config.PresentMode,
+                boost = s.Config.Boost,
+                vsync = s.Config.VSync,
+                presentDelay = s.Config.PresentDelay,
+                depthSource = s.Config.DepthSource
+            },
+            windowsIncluded = includeWindows,
+            windows
+        });
+    }
+
+    private string CaptureWindowIcon(string exePath)
+    {
+        if (string.IsNullOrWhiteSpace(exePath))
+        {
+            return "";
+        }
+        if (_iconCache.TryGetValue(exePath, out string? cached))
+        {
+            return cached;
+        }
+        string icon = "";
+        try
+        {
+            icon = ProcessDetector.GetExeIconDataUrl(exePath);
+        }
+        catch
+        {
+            icon = "";
+        }
+        _iconCache[exePath] = icon;
+        return icon;
+    }
+
+    private async Task PickCaptureWindowAsync()
+    {
+        CaptureHostService.CaptureSnapshot s = CaptureHostService.GetSnapshot(true);
+        if (s.Windows.Count == 0)
+        {
+            await ShowChoiceAsync(
+                Lang("没有可捕获窗口", "No capturable window"),
+                Lang("请先启动游戏并切到窗口化或无边框模式，再点“刷新窗口”。", "Start the game in windowed or borderless mode, then press Refresh Windows."),
+                new List<(string, string, string)> { ("ok", Lang("知道了", "Got it"), "") });
+            return;
+        }
+
+        List<DialogOption> opts = new List<DialogOption>();
+        foreach (CaptureHostService.CaptureWindowInfo w in s.Windows)
+        {
+            string exe = Path.GetFileName(w.ExePath);
+            string desc = string.IsNullOrWhiteSpace(w.Title) ? exe : w.Title;
+            if (!string.IsNullOrWhiteSpace(exe) && !desc.Contains(exe, StringComparison.OrdinalIgnoreCase))
+            {
+                desc += "  ·  " + exe;
+            }
+            if (w.Width > 0 && w.Height > 0)
+            {
+                desc += "  ·  " + w.Width + "×" + w.Height;
+            }
+            if (w.Minimized)
+            {
+                desc += "  ·  " + Lang("已最小化", "Minimized");
+            }
+            opts.Add(new DialogOption
+            {
+                Value = "h" + w.Hwnd,
+                Label = string.IsNullOrWhiteSpace(w.ProcessName) ? (string.IsNullOrWhiteSpace(w.Title) ? exe : w.Title) : w.ProcessName,
+                Desc = desc,
+                Icon = CaptureWindowIcon(w.ExePath)
+            });
+        }
+        opts.Add(new DialogOption
+        {
+            Value = "cancel",
+            Label = Lang("取消", "Cancel"),
+            Desc = Lang("不改变当前选择", "Keep the current selection")
+        });
+
+        string? pick = await ShowDialogAsync(
+            Lang("选择游戏窗口", "Select a game window"),
+            Lang("点击一个窗口即可选中；列表按窗口面积排序，已最小化的窗口通常无法捕获。", "Click a window to select it; the list is sorted by window area. Minimized windows usually cannot be captured."),
+            opts);
+
+        if (pick == null || pick == "cancel" || !pick.StartsWith("h", StringComparison.Ordinal))
+        {
+            return;
+        }
+        if (long.TryParse(pick.Substring(1), out long hwnd) && hwnd > 0)
+        {
+            CaptureHostService.CaptureWindowInfo? chosen = s.Windows.FirstOrDefault(w =>
+                long.TryParse(w.Hwnd, out long h) && h == hwnd);
+            PostJson(new
+            {
+                type = "captureWindowSelected",
+                hwnd = hwnd.ToString(),
+                process = chosen?.ProcessName ?? "",
+                title = chosen?.Title ?? "",
+                exe = chosen?.ExePath ?? "",
+                width = chosen?.Width ?? 0,
+                height = chosen?.Height ?? 0,
+                minimized = chosen?.Minimized ?? false,
+                icon = chosen == null ? "" : CaptureWindowIcon(chosen.ExePath)
+            });
+        }
+    }
+
+    private static CaptureHostService.CaptureConfig ReadCaptureConfig(JsonElement root)
+    {
+        CaptureHostService.CaptureConfig baseConfig = CaptureHostService.ReadConfig();
+        return new CaptureHostService.CaptureConfig
+        {
+            FrameGenMode = GetJsonInt(root, "frameGenMode", baseConfig.FrameGenMode),
+            MfgCount = GetJsonInt(root, "mfgCount", baseConfig.MfgCount),
+            UpscalerMode = GetJsonInt(root, "upscalerMode", baseConfig.UpscalerMode),
+            Upscale = GetJsonInt(root, "upscale", baseConfig.Upscale),
+            UpscaleLevel = GetJsonInt(root, "upscaleLevel", baseConfig.UpscaleLevel),
+            PresentMode = GetJsonInt(root, "presentMode", baseConfig.PresentMode),
+            Boost = GetJsonInt(root, "boost", baseConfig.Boost),
+            VSync = GetJsonBool(root, "vsync", baseConfig.VSync),
+            PresentDelay = GetJsonInt(root, "presentDelay", baseConfig.PresentDelay),
+            DepthSource = GetJsonInt(root, "depthSource", baseConfig.DepthSource)
+        };
+    }
+
+    private static int GetJsonInt(JsonElement root, string name, int fallback)
+    {
+        if (!root.TryGetProperty(name, out JsonElement value)) return fallback;
+        if (value.ValueKind == JsonValueKind.Number && value.TryGetInt32(out int number)) return number;
+        if (value.ValueKind == JsonValueKind.String && int.TryParse(value.GetString(), out int parsed)) return parsed;
+        return fallback;
+    }
+
+    private static bool GetJsonBool(JsonElement root, string name, bool fallback)
+    {
+        if (!root.TryGetProperty(name, out JsonElement value)) return fallback;
+        if (value.ValueKind == JsonValueKind.True) return true;
+        if (value.ValueKind == JsonValueKind.False) return false;
+        if (value.ValueKind == JsonValueKind.Number && value.TryGetInt32(out int number)) return number != 0;
+        if (value.ValueKind == JsonValueKind.String)
+        {
+            string text = value.GetString() ?? "";
+            return text.Equals("true", StringComparison.OrdinalIgnoreCase) || text == "1";
+        }
+        return fallback;
+    }
+
+    private static long GetJsonLong(JsonElement root, string name, long fallback)
+    {
+        if (!root.TryGetProperty(name, out JsonElement value)) return fallback;
+        if (value.ValueKind == JsonValueKind.Number && value.TryGetInt64(out long number)) return number;
+        if (value.ValueKind == JsonValueKind.String
+            && long.TryParse(value.GetString(), out long parsed)) return parsed;
+        return fallback;
+    }
+
+    private async Task StartCaptureAsync(JsonElement root)
+    {
+        long hwndValue = GetJsonLong(root, "hwnd", 0);
+        if (hwndValue <= 0)
+        {
+            PostStatus("请先选择一个游戏窗口。");
+            PostCaptureState(true);
+            return;
+        }
+        CaptureHostService.CaptureConfig config = ReadCaptureConfig(root);
+        ShowProgress("正在启动外置捕获…");
+        try
+        {
+            CaptureHostService.CaptureActionResult result = await Task.Run(
+                () => CaptureHostService.Start(new IntPtr(hwndValue), config));
+            PostStatus(result.Message);
+            if (result.Ok)
+            {
+                // 原启动器在 CREATE 之后会立刻最小化自己，等覆盖层起来再强制把游戏切回前台。
+                // WebUI 之前一直留在前台，游戏被当成后台窗口降频，WGC 只能拿到十几帧。
+                _captureWindowMinimized = true;
+                WindowState = FormWindowState.Minimized;
+                _captureLifecycleTimer.Start();
+                _ = ForceGameForegroundAfterDelay(new IntPtr(hwndValue));
+            }
+        }
+        catch (Exception ex)
+        {
+            PostStatus("启动外置捕获失败：" + ex.Message);
+        }
+        finally
+        {
+            HideProgress();
+            PostCaptureState(true);
+        }
+    }
+
+    private async Task ForceGameForegroundAfterDelay(IntPtr gameHwnd)
+    {
+        try
+        {
+            await Task.Delay(1800);
+            if (!_captureWindowMinimized
+                || WindowState != FormWindowState.Minimized
+                || !CaptureHostService.IsRunning)
+            {
+                return;
+            }
+            if (!IsWindow(gameHwnd))
+            {
+                return;
+            }
+            if (IsIconic(gameHwnd))
+            {
+                ShowWindow(gameHwnd, SW_RESTORE);
+            }
+            ForceGameForeground(gameHwnd);
+        }
+        catch
+        {
+        }
+    }
+
+    private void CaptureLifecycleTimer_Tick(object? sender, EventArgs e)
+    {
+        // WebUI 最小化后页面里的 setInterval 会因 document.hidden 停止，
+        // 不能再依赖前端轮询来发现 Host 已经退出，这里用 WinForms 计时器兜底。
+        if (_captureWindowMinimized && !CaptureHostService.IsRunning)
+        {
+            RestoreMainWindowAfterCapture();
+        }
+    }
+
+    private void RestoreMainWindowAfterCapture()
+    {
+        if (!_captureWindowMinimized)
+        {
+            return;
+        }
+        _captureWindowMinimized = false;
+        _captureLifecycleTimer.Stop();
+        if (WindowState == FormWindowState.Minimized)
+        {
+            WindowState = FormWindowState.Normal;
+        }
+        Show();
+        Activate();
+    }
+
+    private static void ForceGameForeground(IntPtr gameHwnd)
+    {
+        IntPtr foreground = GetForegroundWindow();
+        uint foregroundThread = foreground == IntPtr.Zero
+            ? 0
+            : GetWindowThreadProcessId(foreground, out _);
+        uint currentThread = GetCurrentThreadId();
+        bool attached = foregroundThread != 0
+            && foregroundThread != currentThread
+            && AttachThreadInput(currentThread, foregroundThread, true);
+        try
+        {
+            // 和原启动器 launcher.cpp 的 ForceForeground 同一套做法：
+            // 先用 Alt 键解除前台锁，再 BringWindowToTop + SetForegroundWindow。
+            keybd_event((byte)0x12, (byte)0, 0, UIntPtr.Zero);
+            keybd_event((byte)0x12, (byte)0, 0x0002, UIntPtr.Zero);
+            BringWindowToTop(gameHwnd);
+            SetForegroundWindow(gameHwnd);
+        }
+        finally
+        {
+            if (attached)
+            {
+                AttachThreadInput(currentThread, foregroundThread, false);
+            }
+        }
+    }
+
+    private async Task StopCaptureAsync()
+    {
+        ShowProgress("正在停止外置捕获…");
+        try
+        {
+            CaptureHostService.CaptureActionResult result = await Task.Run(CaptureHostService.Stop);
+            PostStatus(result.Message);
+        }
+        catch (Exception ex)
+        {
+            PostStatus("停止外置捕获失败：" + ex.Message);
+        }
+        finally
+        {
+            HideProgress();
+            PostCaptureState(true);
+            RestoreMainWindowAfterCapture();
+        }
+    }
+
+    private async Task ApplyCaptureConfigAsync(JsonElement root)
+    {
+        CaptureHostService.CaptureConfig config = ReadCaptureConfig(root);
+        bool wasRunning = CaptureHostService.IsRunning;
+        IntPtr target = CaptureHostService.TargetWindow;
+        try
+        {
+            CaptureHostService.CaptureActionResult result = await Task.Run(
+                () => CaptureHostService.ApplyConfig(config));
+            PostStatus(result.Message);
+
+            // 帧生成模式和倍率不是热切换项。运行中保存设置时直接重启捕获，
+            // 否则用户会看到“换了模式但帧率完全没变”，误以为所有模式都会压低原始帧。
+            if (wasRunning && target != IntPtr.Zero)
+            {
+                ShowProgress("正在按新设置重启外置捕获…");
+                await Task.Run(CaptureHostService.Stop);
+                await Task.Delay(350);
+                CaptureHostService.CaptureActionResult restart = await Task.Run(
+                    () => CaptureHostService.Start(target, config));
+                PostStatus(restart.Message);
+                if (restart.Ok)
+                {
+                    _captureWindowMinimized = true;
+                    WindowState = FormWindowState.Minimized;
+                    _captureLifecycleTimer.Start();
+                    _ = ForceGameForegroundAfterDelay(target);
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            PostStatus("保存捕获设置失败：" + ex.Message);
+        }
+        finally
+        {
+            HideProgress();
+            PostCaptureState(false);
+        }
+    }
+
+    private void CaptureMenu()
+    {
+        CaptureHostService.CaptureActionResult result = CaptureHostService.SendMenu();
+        PostStatus(result.Message);
+        PostCaptureState(false);
+    }
+
+    private void CaptureFocus()
+    {
+        CaptureHostService.CaptureActionResult result = CaptureHostService.ToggleFocus();
+        PostStatus(result.Message);
+        PostCaptureState(false);
+    }
+
+    private async Task ToggleCaptureOverlayAsync()
+    {
+        if (!CaptureHostService.IsRunning)
+        {
+            PostStatus("捕获未运行，无法切换覆盖层。");
+            PostCaptureState(false);
+            return;
+        }
+
+        try
+        {
+            CaptureHostService.CaptureActionResult result =
+                await Task.Run(CaptureHostService.ToggleOverlay);
+            PostStatus(result.Message);
+        }
+        catch (Exception ex)
+        {
+            PostStatus("切换覆盖层失败：" + ex.Message);
+        }
+        finally
+        {
+            PostCaptureState(false);
+        }
+    }
+
+    private void OpenCaptureLog()
+    {
+        try
+        {
+            if (!File.Exists(CaptureHostService.LogFile))
+            {
+                PostStatus("捕获日志还没有生成，先启动一次捕获。");
+                return;
+            }
+            Process.Start(new ProcessStartInfo(CaptureHostService.LogFile) { UseShellExecute = true });
+        }
+        catch (Exception ex)
+        {
+            PostStatus("打开捕获日志失败：" + ex.Message);
+        }
     }
 
     private void OpenPath(string target)
@@ -1474,6 +1970,19 @@ public class MainForm : Form
                     PostStatus("日志文件还不存在，先运行一次再来看");
                     return;
                 }
+            }
+            else if (target == "install")
+            {
+                path = _installRoot;
+            }
+            else if (target == "capture")
+            {
+                path = CaptureHostService.CaptureRoot;
+            }
+            else if (target == "captureLog")
+            {
+                OpenCaptureLog();
+                return;
             }
             else
             {
@@ -1652,6 +2161,7 @@ public class MainForm : Form
             gpuSelected = _settings.SelectedGpuName,
             gpus = gpuItems,
             wallpaper = ReadWallpaperDataUrl(),
+            installPath = _installRoot,
             backup
         });
     }
@@ -1678,7 +2188,7 @@ public class MainForm : Form
         catch
         {
         }
-        BackColor = dark ? Color.FromArgb(0x1B, 0x1B, 0x19) : Color.FromArgb(0xF5, 0xF5, 0xF2);
+        BackColor = dark ? Color.FromArgb(0x13, 0x18, 0x14) : Color.FromArgb(0xF3, 0xF8, 0xF2);
         _web.DefaultBackgroundColor = _settings.BackdropType == 5 ? Color.Transparent : BackColor;
     }
 
@@ -1767,9 +2277,9 @@ public class MainForm : Form
         };
 
         string? result = await ShowDialogAsync(
-            Lang("问题反馈指引", "Feedback Guide"),
+            Lang("测试版 - 反馈指引", "Beta Version - Feedback Guide"),
             Lang(
-                "📌 问题反馈\n" +
+                "🔬 测试版本\n" +
                 "当你在使用软件过程中遇到问题时，请在设置页打开运行日志（error.log），然后把日志和问题描述一起发给开发者，能更快定位问题。\n\n" +
                 "操作步骤：\n" +
                 "1. 打开设置页\n" +
@@ -1777,7 +2287,7 @@ public class MainForm : Form
                 "3. 点击「打开日志」\n" +
                 "4. 把 error.log 和问题描述一起发开发者\n\n" +
                 "可以通过 GitHub Issues、哔哩哔哩或小黑盒联系开发者。",
-                "📌 FEEDBACK GUIDE\n" +
+                "🔬 BETA VERSION\n" +
                 "If you run into a problem, open the runtime log (error.log) from Settings and send it to the developer together with a description of the issue so it can be diagnosed faster.\n\n" +
                 "Steps:\n" +
                 "1. Open Settings\n" +
@@ -1964,7 +2474,7 @@ public class MainForm : Form
             string apiBase = GetGithubReleasesApi(githubUrl);
             using HttpClient client = new HttpClient();
             client.Timeout = TimeSpan.FromSeconds(30);
-            client.DefaultRequestHeaders.UserAgent.ParseAdd("DLSSFrameGenEnabler-WebUI/1.40");
+            client.DefaultRequestHeaders.UserAgent.ParseAdd("DLSSFrameGenEnabler-WebUI/1.57");
 
             string releasesJson = await client.GetStringAsync(apiBase + "?per_page=20");
             using JsonDocument doc = JsonDocument.Parse(releasesJson);
@@ -2017,7 +2527,7 @@ public class MainForm : Form
             {
                 using HttpClient latestClient = new HttpClient();
                 latestClient.Timeout = TimeSpan.FromSeconds(30);
-                latestClient.DefaultRequestHeaders.UserAgent.ParseAdd("DLSSFrameGenEnabler-WebUI/1.40");
+                latestClient.DefaultRequestHeaders.UserAgent.ParseAdd("DLSSFrameGenEnabler-WebUI/1.57");
                 using JsonDocument latestDoc = JsonDocument.Parse(
                     await latestClient.GetStringAsync(apiBase + "/latest"));
                 release = latestDoc.RootElement.Clone();
@@ -2036,14 +2546,39 @@ public class MainForm : Form
             }
 
             JsonElement asset = assets[0];
+            bool hasZip = false;
+            long bestZipSize = long.MaxValue;
+            JsonElement bestZip = default;
             foreach (JsonElement candidate in assets.EnumerateArray())
             {
-                if (candidate.TryGetProperty("name", out JsonElement candidateName) &&
-                    (candidateName.GetString() ?? "").EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
+                if (!candidate.TryGetProperty("name", out JsonElement candidateName))
                 {
-                    asset = candidate;
+                    continue;
+                }
+                string name = candidateName.GetString() ?? "";
+                if (!name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+                long candidateSize = candidate.TryGetProperty("size", out JsonElement candidateSizeElement)
+                    ? candidateSizeElement.GetInt64()
+                    : 0L;
+                if (IsIncrementalAssetName(name))
+                {
+                    bestZip = candidate;
+                    hasZip = true;
                     break;
                 }
+                if (!hasZip || (candidateSize > 0 && candidateSize < bestZipSize))
+                {
+                    bestZip = candidate;
+                    bestZipSize = candidateSize > 0 ? candidateSize : long.MaxValue;
+                    hasZip = true;
+                }
+            }
+            if (hasZip)
+            {
+                asset = bestZip;
             }
 
             string downloadUrl = asset.TryGetProperty("browser_download_url", out JsonElement urlElement)
@@ -2085,10 +2620,10 @@ public class MainForm : Form
             string dialogText = Lang(
                 "版本：" + releaseVersion +
                 (sizeLine.Length > 0 ? "\n" + sizeLine : "") +
-                "\n\n更新说明：\n" + notesText,
+                "\n\n下载完成后会询问是否立即安装。\n\n更新说明：\n" + notesText,
                 "Version: " + releaseVersion +
                 (sizeLine.Length > 0 ? "\n" + sizeLine : "") +
-                "\n\nUpdate notes:\n" + notesText);
+                "\n\nYou will be asked whether to install immediately after the download.\n\nUpdate notes:\n" + notesText);
             string? downloadChoice = await ShowDialogAsync(
                 Lang("发现新版本：" + releaseVersion, "New version available: " + releaseVersion),
                 dialogText,
@@ -2097,8 +2632,9 @@ public class MainForm : Form
                     new DialogOption
                     {
                         Value = "download",
-                        Label = Lang("下载", "Download"),
-                        Desc = Lang("选择保存位置并开始下载", "Choose a save location and start downloading")
+                        Label = Lang("下载并安装", "Download & install"),
+                        Desc = Lang("下载到更新缓存，完成后询问是否安装",
+                            "Download to the update cache and ask whether to install")
                     },
                     new DialogOption
                     {
@@ -2112,18 +2648,6 @@ public class MainForm : Form
                 return;
             }
 
-            using SaveFileDialog save = new SaveFileDialog();
-            save.Title = Lang("保存 GitHub 下载文件", "Save GitHub download");
-            save.InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.Desktop);
-            save.FileName = fileName;
-            save.Filter = Lang("压缩包 (*.zip)|*.zip|所有文件 (*.*)|*.*",
-                "Zip files (*.zip)|*.zip|All files (*.*)|*.*");
-            save.OverwritePrompt = true;
-            if (save.ShowDialog(this) != DialogResult.OK)
-            {
-                return;
-            }
-
             if (_downloadJob != null && !_downloadJob.Completed)
             {
                 PostJson(new { type = "navigate", page = "download" });
@@ -2132,7 +2656,18 @@ public class MainForm : Form
                 return;
             }
 
-            string targetPath = save.FileName;
+            string cacheDir = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                "DLSSFrameGenEnabler",
+                "Updates",
+                SafePathSegment(releaseVersion.Length > 0 ? releaseVersion : "latest"));
+            Directory.CreateDirectory(cacheDir);
+            string safeFileName = Path.GetFileName(fileName);
+            if (string.IsNullOrWhiteSpace(safeFileName))
+            {
+                safeFileName = "update.zip";
+            }
+            string targetPath = Path.Combine(cacheDir, safeFileName);
             string partialPath = targetPath + ".part";
             try
             {
@@ -2212,6 +2747,7 @@ public class MainForm : Form
             job.DownloadedBytes = job.TotalBytes;
             PostDownloadState(job, "completed");
             PostStatus(Lang("下载完成：" + job.FileName, "Download complete: " + job.FileName));
+            await PromptInstallDownloadedAsync(job);
         }
         catch (OperationCanceledException) when (job.Cancelled)
         {
@@ -2238,6 +2774,85 @@ public class MainForm : Form
                 Lang("下载失败，可能是网络问题或 GitHub 访问限制导致。",
                     "Download failed. This may be due to network issues or GitHub access limits."));
             PostStatus(Lang("下载失败：" + job.FileName, "Download failed: " + job.FileName));
+        }
+    }
+
+    private async Task InstallDownloadedUpdateAsync(string id)
+    {
+        DownloadJob? job = _downloadJob;
+        if (job == null || job.Id != id || !job.Completed)
+        {
+            PostStatus(Lang("没有可安装的更新包，请重新下载。",
+                "No downloaded update package is available. Please download again."));
+            return;
+        }
+        await PromptInstallDownloadedAsync(job);
+    }
+
+    private async Task PromptInstallDownloadedAsync(DownloadJob job)
+    {
+        if (job.Kind != "release" || !job.Completed || !File.Exists(job.TargetPath))
+        {
+            PostStatus(Lang("安装包不存在，请重新下载。", "The update package is missing. Please download again."));
+            return;
+        }
+        if (!UpdateInstallService.IsSupportedPackage(job.TargetPath, out string reason))
+        {
+            PostStatus(Lang("下载完成，但压缩包无法自动安装：" + reason,
+                "Download complete, but the package cannot be installed automatically: " + reason));
+            return;
+        }
+
+        string version = string.IsNullOrWhiteSpace(job.ReleaseVersion) ? "新版本" : job.ReleaseVersion;
+        string? choice = await ShowDialogAsync(
+            Lang("安装更新", "Install update"),
+            Lang(
+                "增量包下载完成。\n\n版本：" + version +
+                "\n安装位置：" + _installRoot +
+                "\n\n点击“立即安装”后软件会退出，独立安装界面会把增量包解压并覆盖到软件目录。",
+                "The incremental package has been downloaded.\n\nVersion: " + version +
+                "\nInstall location: " + _installRoot +
+                "\n\nAfter you click \"Install now\", the app will exit and the installer will extract the package over the app directory."),
+            new List<DialogOption>
+            {
+                new DialogOption
+                {
+                    Value = "install",
+                    Label = Lang("立即安装", "Install now"),
+                    Desc = Lang("退出软件并覆盖更新", "Exit the app and apply the update")
+                },
+                new DialogOption
+                {
+                    Value = "later",
+                    Label = Lang("稍后", "Later"),
+                    Desc = Lang("保留安装包，稍后可在下载页安装", "Keep the package and install later from Downloads")
+                }
+            });
+
+        if (choice != "install")
+        {
+            return;
+        }
+
+        try
+        {
+            PostStatus(Lang("正在启动安装程序…", "Starting the installer…"));
+            string appExe = Environment.ProcessPath ?? Application.ExecutablePath;
+            await Task.Run(() => UpdateInstallService.LaunchInstaller(
+                job.TargetPath,
+                _installRoot,
+                appExe,
+                job.ReleaseVersion));
+            Close();
+        }
+        catch (Exception ex)
+        {
+            WriteLog("Launch update installer FAILED: " + ex);
+            await ShowChoiceAsync(
+                Lang("无法启动安装程序", "Could not start the installer"),
+                Lang("安装程序启动失败：\n" + ex.Message + "\n\n请关闭占用安装包的程序后重试，或使用 GitHub 页面手动下载。",
+                    "Failed to start the installer:\n" + ex.Message + "\n\nClose any program using the package and try again, or download manually from GitHub."),
+                new List<(string, string, string)> { ("ok", Lang("知道了", "Got it"), "") });
         }
     }
 
@@ -2277,7 +2892,7 @@ public class MainForm : Form
             }
             using HttpClient client = new HttpClient();
             client.Timeout = TimeSpan.FromMinutes(120);
-            client.DefaultRequestHeaders.UserAgent.ParseAdd("DLSSFrameGenEnabler-WebUI/1.40");
+            client.DefaultRequestHeaders.UserAgent.ParseAdd("DLSSFrameGenEnabler-WebUI/1.57");
 
             using HttpRequestMessage request = new HttpRequestMessage(HttpMethod.Get, job.DownloadUrl);
             if (job.DownloadedBytes > 0)
@@ -2580,12 +3195,34 @@ public class MainForm : Form
             fileName = job.FileName,
             targetPath = job.TargetPath,
             releaseVersion = job.ReleaseVersion,
+            canInstall = job.Kind == "release" && job.Completed && File.Exists(job.TargetPath),
             totalBytes = job.TotalBytes,
             downloadedBytes = job.DownloadedBytes,
             percent,
             speed,
             error
         });
+    }
+
+    private static string SafePathSegment(string value)
+    {
+        string result = (value ?? "").Trim();
+        foreach (char invalid in Path.GetInvalidFileNameChars())
+        {
+            result = result.Replace(invalid, '_');
+        }
+        return result.Length == 0 ? "latest" : result;
+    }
+
+    private static bool IsIncrementalAssetName(string name)
+    {
+        string lower = name.ToLowerInvariant();
+        return lower.Contains("增量") ||
+               lower.Contains("incremental") ||
+               lower.Contains("update") ||
+               lower.Contains("patch") ||
+               lower.Contains("hotfix") ||
+               lower.Contains("diff");
     }
 
     private static int CompareVersion(string a, string b)
@@ -2681,6 +3318,7 @@ public class MainForm : Form
                 {
                     _settings.Language = v.GetInt32();
                     Translator.CurrentLanguage = (AppLanguage)_settings.Language;
+                    CaptureHostService.SyncMenuLanguage();
                     Text = Translator.IsEnglish
                         ? "Frame Gen + DLSS5 Enabler"
                         : "多帧生成+DLSS5开启工具";
@@ -2899,10 +3537,14 @@ public class MainForm : Form
             ["FrameGeneration.Engine"] = Sm86Str(cfg, "FrameGeneration.Engine", "DLSS"),
             ["FrameGeneration.MaxGeneratedFrames"] = Sm86Int(cfg, "FrameGeneration.MaxGeneratedFrames", 3).ToString(),
             ["DLSSG.Optimized"] = Math.Clamp(Sm86Int(cfg, "DLSSG.Optimized", 1), 0, 3).ToString(),
+            ["DLSSG.Mode"] = Sm86Str(cfg, "DLSSG.Mode", "Quality"),
             ["DLSSG.Preset"] = Sm86Str(cfg, "DLSSG.Preset", "A"),
             ["SuperResolution.Mode"] = Sm86Str(cfg, "SuperResolution.Mode", "Off"),
+            ["RayReconstruction.Mode"] = Sm86Str(cfg, "RayReconstruction.Mode", "Off"),
+            ["Debug.DebugHud"] = Sm86Int(cfg, "Debug.DebugHud", 0) != 0 ? "1" : "0",
             ["Logging.Level"] = Math.Clamp(Sm86Int(cfg, "Logging.Level", 1), 0, 3).ToString(),
             ["Logging.FrameTiming"] = Sm86Int(cfg, "Logging.FrameTiming", 0) != 0 ? "1" : "0",
+            ["XeSSFG.Mode"] = Sm86Str(cfg, "XeSSFG.Mode", "Quality"),
             ["XeSSFG.FlowResolution"] = Sm86Str(cfg, "XeSSFG.FlowResolution", "Middle"),
             ["XeSSFG.UseHudless"] = Sm86Str(cfg, "XeSSFG.UseHudless", "Auto")
         };
@@ -5015,6 +5657,16 @@ public class MainForm : Form
         try { _windowAnimTimer.Stop(); _windowAnimTimer.Dispose(); } catch { }
         try
         {
+            if (CaptureHostService.IsRunning)
+            {
+                CaptureHostService.Stop();
+            }
+        }
+        catch
+        {
+        }
+        try
+        {
             _web.Dispose();
         }
         catch
@@ -5050,8 +5702,46 @@ public class MainForm : Form
         }
     }
 
+    private const int SW_RESTORE = 9;
+
+    [DllImport("user32.dll")]
+    private static extern bool IsWindow(IntPtr hWnd);
+
+    [DllImport("user32.dll")]
+    private static extern bool IsIconic(IntPtr hWnd);
+
+    [DllImport("user32.dll")]
+    private static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr GetForegroundWindow();
+
+    [DllImport("user32.dll")]
+    private static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint processId);
+
+    [DllImport("user32.dll")]
+    private static extern bool AttachThreadInput(uint idAttach, uint idAttachTo, bool fAttach);
+
+    [DllImport("user32.dll")]
+    private static extern bool BringWindowToTop(IntPtr hWnd);
+
+    [DllImport("user32.dll")]
+    private static extern bool SetForegroundWindow(IntPtr hWnd);
+
+    [DllImport("user32.dll")]
+    private static extern void keybd_event(byte bVk, byte bScan, uint dwFlags, UIntPtr dwExtraInfo);
+
+    [DllImport("kernel32.dll")]
+    private static extern uint GetCurrentThreadId();
+
     [DllImport("user32.dll")]
     private static extern bool ReleaseCapture();
+
+    [DllImport("user32.dll")]
+    private static extern bool RegisterHotKey(IntPtr hWnd, int id, uint fsModifiers, uint vk);
+
+    [DllImport("user32.dll")]
+    private static extern bool UnregisterHotKey(IntPtr hWnd, int id);
 
     [DllImport("user32.dll")]
     private static extern IntPtr SendMessage(IntPtr hWnd, int msg, IntPtr wParam, IntPtr lParam);
@@ -5059,3 +5749,5 @@ public class MainForm : Form
     [DllImport("dwmapi.dll")]
     private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int value, int size);
 }
+
+

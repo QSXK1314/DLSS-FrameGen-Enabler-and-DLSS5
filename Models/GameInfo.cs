@@ -40,7 +40,7 @@ public class GameInfo : INotifyPropertyChanged
 
 	private string _frameGenMode = "";
 
-	private string _gitcVersion = "1.7.0";
+	private string _gitcVersion = "2.1.0";
 
 	private string _gpuSeries = "";
 
@@ -301,7 +301,7 @@ public class GameInfo : INotifyPropertyChanged
 		}
 	}
 
-	/// <summary>GITC DLSS5 补丁版本：1.7.0 或 2.0.0</summary>
+	/// <summary>GITC DLSS5 补丁版本：当前仅 2.1.0</summary>
 	public string GitcVersion
 	{
 		get

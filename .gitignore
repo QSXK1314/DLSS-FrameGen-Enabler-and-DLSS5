@@ -5,3 +5,14 @@ obj/
 *.log
 *.binlog
 publish*/
+
+# 大型补丁资源与捕获引擎从完整包获取，不随源码提交
+CaptureHost/
+Patches/_Shared/
+Patches/2077专用多帧生成补丁/
+Patches/40系原生多帧生成/
+Patches/老驱动多帧生成/
+Patches/AMD方案/
+Patches/GITC-DLSS5补丁/
+Patches/RE框架/
+Patches/SM86多帧生成/
