@@ -13,7 +13,7 @@
 
 - 官网 / Website：https://qsxk1314.github.io/DLSS-FrameGen-Enabler-and-DLSS5/
 - 全部版本 / All releases：https://github.com/QSXK1314/DLSS-FrameGen-Enabler-and-DLSS5/releases
-- 校验值 / Checksum：`DFGE-V1.80[Beta]-增量包-基于V1.77.1.zip` SHA-256 `D272D49B6C15881ED7E48720BFD0CCF0D7643CF7CD7A2878D0A67B4AF82201DE`
+- 校验值 / Checksum：`DFGE-V1.80[Beta]-增量包-基于V1.77.1.zip` SHA-256 `18FE114D37017895CCAB777039346D9B60F2E5BA9AD5D68269CC93DB3D9FD230`
 
 - 当前测试版 / Current beta version：**V1.80.0.0**
 - 更新内容版本 / Changelog version：**V1.80（V1.77.1、V1.77、V1.76、V1.75、V1.65 更新内容 + V1.63.2 历史）**
@@ -25,6 +25,9 @@
 
 1. **版本号提升到 V1.80.0.0，整合 V1.77.1 基线以来的全部测试更新**
    包含 HSF 0.13（简体中文与官方英文 addon）、MFG-Unlocker 1.8.1（官方部署结构）、多帧生成按钮全游戏开放、封面原生支持绿色标签（多帧生成 / DLSS）、无原生多帧生成游戏仅提供 MFG 方案，以及 Smooth Motion 冲突自动处理与 MFG 还原残留修复。同时提供基于 V1.77.1 完整包的增量更新包 `DFGE-V1.80[Beta]-增量包-基于V1.77.1.zip`。
+
+2. **列表模式同步显示原生支持标签**
+   列表模式游戏名旁同步显示绿色标签：原生支持多帧生成显示「多帧生成」，仅原生支持 DLSS 显示「DLSS」，不支持原生 DLSS 的游戏不显示标签。
 
 ## V1.77.1 更新内容 / V1.77.1 Changelog
 

@@ -268,6 +268,7 @@
     'update.v180a2': '· Frame generation is now unlocked for every game, with native support badges on covers (MFG for native multi-frame generation, DLSS for native DLSS only); games without native frame generation use only the MFG scheme, which follows the official MFGUnlocker 1.8.1 layout.',
     'update.v180a3': '· Fixed MFG crashing when NVIDIA App Smooth Motion is enabled: installing MFG detects Smooth Motion, offers to disable it and continue, and blocks enabling Smooth Motion while MFG is active. Restore now retries locked files, removes all newly added patch files and RTXMFG-Streamline / MFG-Unlocker folders, and reports failure instead of claiming success when files remain or no backup exists.',
     'update.v180a4': '· This V1.80 beta also serves as the target of the incremental update package based on V1.77.1.',
+    'update.v180a5': '· List view now also shows native support badges: MFG for native multi-frame generation, DLSS for native DLSS only.',
     'update.v1771Title': 'V1.77.1 Update Notes',
     'update.v1771a1': '· SM86 is upgraded to 0.4.3-bugfix2, a critical hotfix for the 0.4.3-bugfix import-table regression; all bugfix stability fixes are included.',
     'update.v1771a2': '· Fixes the Windows 10 19045 + Engine=XeSS “root signature deserializer failed: 0x80004002 → 0xbad00001” error, and OptiScaler .asi deployment failing with load_error 182 / No DLSSG Support.',
@@ -855,7 +856,8 @@
       '<div class="poster-top">' + nativeBadge + '<span class="status ' + statusClass + '">' + statusText + '</span></div>' +
       '</div>' +
       '<div class="icon-box">' + icon + '</div>' +
-      '<div class="meta"><div class="name">' + esc(g.name) + '</div>' +
+      '<div class="meta"><div class="name-row"><div class="name">' + esc(g.name) + '</div>' +
+      (nativeBadge ? '<div class="list-native">' + nativeBadge + '</div>' : '') + '</div>' +
       '<div class="path">' + esc(g.exe) + '</div>' + tags + '</div>' +
       '<div class="card-right">' +
       '<div class="status ' + statusClass + '">' + statusText + '</div>' +
