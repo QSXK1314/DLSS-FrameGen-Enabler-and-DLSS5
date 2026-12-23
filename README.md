@@ -8,12 +8,12 @@
 
 | 通道 / Channel | 版本 | 安装包 | 大小 | 下载 |
 | --- | --- | --- | --- | --- |
-| 测试版 / Beta | V1.80 | `DFGE-V1.80[Beta]-增量包-基于V1.77.1.zip` | 90.61 MB（基于 V1.77.1 增量） | 待发布 |
+| 测试版 / Beta | V1.80 | `DFGE-V1.80[Beta]-增量包-基于V1.77.1.zip` | 89.69 MB（基于 V1.77.1 增量） | 待发布 |
 | 稳定版 / Stable | V1.57 | `DFGE-V1.57.zip` | 1.97 GB | [下载](https://github.com/QSXK1314/DLSS-FrameGen-Enabler-and-DLSS5/releases/download/V1.57/DFGE-V1.57.zip) |
 
 - 官网 / Website：https://qsxk1314.github.io/DLSS-FrameGen-Enabler-and-DLSS5/
 - 全部版本 / All releases：https://github.com/QSXK1314/DLSS-FrameGen-Enabler-and-DLSS5/releases
-- 校验值 / Checksum：`DFGE-V1.80[Beta]-增量包-基于V1.77.1.zip` SHA-256 `18FE114D37017895CCAB777039346D9B60F2E5BA9AD5D68269CC93DB3D9FD230`
+- 校验值 / Checksum：`DFGE-V1.80[Beta]-增量包-基于V1.77.1.zip` SHA-256 `6A468B4A4382FF957A96A3A0739FCAAA4D2812AC313DF73C8C754CD483A72038`
 
 - 当前测试版 / Current beta version：**V1.80.0.0**
 - 更新内容版本 / Changelog version：**V1.80（V1.77.1、V1.77、V1.76、V1.75、V1.65 更新内容 + V1.63.2 历史）**
@@ -28,6 +28,15 @@
 
 2. **列表模式同步显示原生支持标签**
    列表模式游戏名旁同步显示绿色标签：原生支持多帧生成显示「多帧生成」，仅原生支持 DLSS 显示「DLSS」，不支持原生 DLSS 的游戏不显示标签。
+
+3. **HSF 支持 Reflex 2 Frame Warp（BETA）**
+   内置 NVIDIA `nvngx_latewarp.dll` 到 `Patches\HSF\HSF_streamline`，安装 HSF 时随 `HSF_streamline` 一并写入游戏目录；已安装旧版 HSF 的游戏可在卡片上一键补齐该文件。进入 64 位 DX12 游戏后按 Home，在 HSF 菜单开启「REFLEX 2 BETA」并重启游戏。
+
+4. **主页显示已安装帧生成 Mod**
+   主页大图封面与列表模式显示已安装的帧生成 Mod 标签，只识别 Smooth Motion 与 HSF：Smooth Motion 同时识别 NVIDIA 官方驱动 profile 已开启和 RTX 20/30 内置补丁已部署，HSF 按实际安装状态显示。
+
+5. **扫描游戏库只加入已安装游戏**
+   参考 STARs BOX（Orbit）的 Steam 扫描逻辑：只读取 `steamapps\appmanifest_*.acf` 且仅保留 `StateFlags` 含 `4`（Fully Installed）的条目，跳过 Spacewar（480）与 Steamworks Common Redistributables（228980）；同时支持 HKCU `SteamPath` 与 `config\libraryfolders.vdf`，不再把 `steamapps\common` 中已卸载的残留目录加入列表。
 
 ## V1.77.1 更新内容 / V1.77.1 Changelog
 

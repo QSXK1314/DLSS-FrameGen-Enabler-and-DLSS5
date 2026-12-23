@@ -60,6 +60,16 @@ public class MainForm : Form
     private readonly string _installRoot;
     private readonly Dictionary<string, LaunchPadDownloadJob> _hsfLaunchPadJobs =
         new Dictionary<string, LaunchPadDownloadJob>();
+    private readonly object _modBadgeLock = new object();
+    private Dictionary<string, GameModBadges> _modBadges =
+        new Dictionary<string, GameModBadges>(StringComparer.OrdinalIgnoreCase);
+    private int _modBadgeRefreshSeq;
+
+    private sealed class GameModBadges
+    {
+        public bool Hsf;
+        public bool SmoothMotion;
+    }
     private readonly System.Windows.Forms.Timer _windowAnimTimer = new System.Windows.Forms.Timer();
     private readonly System.Windows.Forms.Timer _captureLifecycleTimer = new System.Windows.Forms.Timer();
     private DateTime _windowAnimStart;
@@ -405,6 +415,7 @@ public class MainForm : Form
                     return;
                 }
                 PushGames();
+                _ = RefreshModBadgesAsync();
                 if (_demoDialogMode)
                 {
                     _ = DemoDialogAsync();
@@ -3897,6 +3908,7 @@ public class MainForm : Form
         SaveGames();
         _busy = false;
         PushGames();
+        _ = RefreshModBadgesAsync();
         PostStatus($"扫描完成：新增 {added} 个，列表共 {_games.Count} 个游戏");
     }
 
@@ -3929,6 +3941,7 @@ public class MainForm : Form
         SaveGames();
         _busy = false;
         PushGames();
+        _ = RefreshModBadgesAsync();
         PostStatus($"状态已刷新（共 {_games.Count} 个游戏）");
     }
 
@@ -4394,6 +4407,7 @@ public class MainForm : Form
                     installedCount = modCount
                 }
             });
+            _ = RefreshModBadgesAsync();
         }
         catch (Exception ex)
         {
@@ -4947,6 +4961,7 @@ public class MainForm : Form
                     lumeniteDetected = state.LumeniteDetected,
                     flowSource = state.FlowSourceName,
                     mfgUnlockerInstalled = state.MfgUnlockerInstalled,
+                    reflex2Installed = state.Reflex2Installed,
                     canInstallLaunchPad = state.CanInstallLaunchPad,
                     canInstallMfg = state.CanInstallMfgUnlocker
                 });
@@ -4980,6 +4995,7 @@ public class MainForm : Form
                     mfgUnlockerReady = package.MfgUnlockerReady,
                     mfgUnlockerSize = package.MfgUnlockerSize,
                     mfgUnlockerVersion = package.MfgUnlockerVersion,
+                    reflex2Ready = package.Reflex2Ready,
                     launchPadSourceUrl = HsfService.LaunchPadSourceUrl,
                     installedCount = installedCount
                 },
@@ -4994,6 +5010,7 @@ public class MainForm : Form
                 },
                 games = gameItems
             });
+            _ = RefreshModBadgesAsync();
         }
         catch (Exception ex)
         {
@@ -5424,6 +5441,92 @@ public class MainForm : Form
         return GameNameDatabase.EnglishFallback(game.Name, game.ExePath, root);
     }
 
+    private static string ModBadgeKey(string? exePath)
+    {
+        return (exePath ?? "").Trim().TrimEnd('\\', '/').ToLowerInvariant();
+    }
+
+    /// <summary>
+    /// 主页封面上的已安装帧生成 Mod 标记：只识别 HSF 与 Smooth Motion
+    /// （Smooth Motion 包含官方驱动 profile 已开启，以及 RTX 20/30 内置补丁已部署）。
+    /// NVAPI 与文件哈希都放到后台线程，避免卡住 WebView 消息循环。
+    /// </summary>
+    private async Task RefreshModBadgesAsync()
+    {
+        int seq = Interlocked.Increment(ref _modBadgeRefreshSeq);
+        List<GameInfo> snapshot = _games.ToList();
+        Dictionary<string, GameModBadges> result = await Task.Run(() =>
+        {
+            var map = new Dictionary<string, GameModBadges>(StringComparer.OrdinalIgnoreCase);
+            GpuInfo gpu = GpuDetector.DetectPrimaryGpu();
+            List<SmoothMotionNvapi.GameState> states = new List<SmoothMotionNvapi.GameState>();
+            try
+            {
+                SmoothMotionNvapi.ProbeResult probe = SmoothMotionNvapi.Probe();
+                if (probe.Available)
+                {
+                    List<SmoothMotionNvapi.GameRef> refs = snapshot
+                        .Select(g => new SmoothMotionNvapi.GameRef(g.ExePath, g.Name))
+                        .ToList();
+                    states = SmoothMotionNvapi.ReadGames(refs) ?? states;
+                }
+            }
+            catch
+            {
+            }
+
+            for (int i = 0; i < snapshot.Count; i++)
+            {
+                GameInfo game = snapshot[i];
+                bool hsf = false;
+                try
+                {
+                    if (!string.IsNullOrWhiteSpace(game.ExePath) && File.Exists(game.ExePath))
+                    {
+                        hsf = HsfService.GetStatus(game.ExePath, game).Installed;
+                    }
+                }
+                catch
+                {
+                }
+
+                bool smoothMotion = false;
+                try
+                {
+                    smoothMotion = SmoothMotionModService.GetStatus(game.ExePath, gpu.Series).Installed;
+                }
+                catch
+                {
+                }
+                if (!smoothMotion && i < states.Count && states[i] != null)
+                {
+                    smoothMotion = states[i].Enabled;
+                }
+
+                map[ModBadgeKey(game.ExePath)] = new GameModBadges
+                {
+                    Hsf = hsf,
+                    SmoothMotion = smoothMotion
+                };
+            }
+            return map;
+        });
+
+        if (seq != _modBadgeRefreshSeq || IsDisposed) return;
+        lock (_modBadgeLock)
+        {
+            _modBadges = result;
+        }
+        if (InvokeRequired)
+        {
+            try { BeginInvoke(new Action(PushGames)); } catch { }
+        }
+        else
+        {
+            PushGames();
+        }
+    }
+
     private void PushGames()
     {
         List<object> items = new List<object>();
@@ -5463,6 +5566,16 @@ public class MainForm : Form
 
             string exeDirForSm86 = Path.GetDirectoryName(game.ExePath) ?? "";
             bool sm86 = exeDirForSm86.Length > 0 && File.Exists(SM86IniConfig.GetPath(exeDirForSm86));
+            bool modHsf = false;
+            bool modSmoothMotion = false;
+            lock (_modBadgeLock)
+            {
+                if (_modBadges.TryGetValue(ModBadgeKey(game.ExePath), out GameModBadges? badge))
+                {
+                    modHsf = badge.Hsf;
+                    modSmoothMotion = badge.SmoothMotion;
+                }
+            }
 
             List<string> tagsList = new List<string>();
             if (!string.IsNullOrWhiteSpace(game.Remark))
@@ -5485,6 +5598,8 @@ public class MainForm : Form
                 poster = GamePoster.GetPoster(game),
                 tags = string.Join("  |  ", tagsList),
                 sm86,
+                modHsf,
+                modSmoothMotion,
                 supportsFrameGen = game.SupportsFrameGen,
                 supportsDlss = game.SupportsDlss,
                 frameOn = frameGen,

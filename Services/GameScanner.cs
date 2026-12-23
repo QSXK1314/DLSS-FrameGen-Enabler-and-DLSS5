@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Text.RegularExpressions;
 using DLSSFrameGenEnabler_WinUI3.Models;
 
 namespace DLSSFrameGenEnabler_WinUI3.Services
@@ -148,29 +149,96 @@ namespace DLSSFrameGenEnabler_WinUI3.Services
             catch { return true; }
         }
 
-        // 扫描Steam库
+        // 扫描Steam库：只识别真正已安装的游戏。
+        // 参考 STARs BOX（Orbit）的做法：读取 steamapps\appmanifest_*.acf，
+        // 只保留 StateFlags 含 4（Fully Installed）的条目，并跳过 Steam 公共组件。
         public static List<GameInfo> ScanSteamGames()
         {
             var games = new List<GameInfo>();
+            var alwaysSkip = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+            {
+                "228980", // Steamworks Common Redistributables
+                "480"     // Spacewar
+            };
             try
             {
-                // 获取所有Steam库路径（从libraryfolders.vdf读取）
+                // 获取所有Steam库路径（从 libraryfolders.vdf / config\libraryfolders.vdf 读取）
                 var steamLibraryPaths = GetSteamLibraryPaths();
 
                 foreach (var steamPath in steamLibraryPaths.Where(Directory.Exists))
                 {
-                    var commonPath = Path.Combine(steamPath, "steamapps", "common");
-                    if (!Directory.Exists(commonPath)) continue;
+                    var steamAppsPath = Path.Combine(steamPath, "steamapps");
+                    if (!Directory.Exists(steamAppsPath)) continue;
 
-                    foreach (var gameDir in Directory.GetDirectories(commonPath))
+                    foreach (var manifestPath in Directory.GetFiles(steamAppsPath, "appmanifest_*.acf"))
                     {
-                        var game = AnalyzeGameDirectory(gameDir, looseExeCheck: true);
-                        if (game != null) games.Add(game);
+                        try
+                        {
+                            string manifestText = File.ReadAllText(manifestPath);
+                            string appId = Regex.Match(Path.GetFileName(manifestPath), @"appmanifest_(\d+)\.acf", RegexOptions.IgnoreCase).Groups[1].Value;
+                            if (alwaysSkip.Contains(appId)) continue;
+
+                            // StateFlags 的 bit 4 表示 Fully Installed；Steam 卸载后残留的 common 目录不会再被加入列表。
+                            string stateFlagsText = GetVdfValue(manifestText, "StateFlags");
+                            if (!int.TryParse(stateFlagsText, out int stateFlags) || (stateFlags & 4) != 4)
+                            {
+                                continue;
+                            }
+
+                            string installDirName = GetVdfValue(manifestText, "installdir");
+                            if (string.IsNullOrWhiteSpace(installDirName)) continue;
+                            string gameDir = Path.Combine(steamAppsPath, "common", installDirName);
+                            if (!Directory.Exists(gameDir)) continue;
+
+                            string manifestName = GetVdfValue(manifestText, "name");
+                            string? overrideName = manifestName;
+                            // 个别测试/工具清单的 name 是 appid_xxx 占位名，不要拿它覆盖真正的游戏名。
+                            if (string.IsNullOrWhiteSpace(overrideName) ||
+                                Regex.IsMatch(overrideName, @"^appid_\d+$", RegexOptions.IgnoreCase))
+                            {
+                                overrideName = null;
+                            }
+                            else if (Translator.IsEnglish && GameNameDatabase.HasChinese(overrideName))
+                            {
+                                overrideName = null;
+                            }
+
+                            var game = AnalyzeGameDirectory(gameDir, overrideName, looseExeCheck: true);
+                            if (game != null) games.Add(game);
+                        }
+                        catch { }
                     }
                 }
             }
             catch { }
             return games;
+        }
+
+        private static string GetVdfValue(string text, string key)
+        {
+            try
+            {
+                var match = Regex.Match(text, "\"" + Regex.Escape(key) + "\"\\s+\"((?:\\\\.|[^\"\\\\])*)\"", RegexOptions.IgnoreCase);
+                if (!match.Success) return "";
+                return Regex.Unescape(match.Groups[1].Value);
+            }
+            catch { return ""; }
+        }
+
+        private static IEnumerable<string> ReadSteamLibraryPathsFromVdf(string vdfPath)
+        {
+            if (!File.Exists(vdfPath)) yield break;
+            string[] lines;
+            try { lines = File.ReadAllLines(vdfPath); }
+            catch { yield break; }
+            foreach (string line in lines)
+            {
+                var match = Regex.Match(line, "\"path\"\\s+\"((?:\\\\.|[^\"\\\\])*)\"", RegexOptions.IgnoreCase);
+                if (!match.Success) continue;
+                string path = "";
+                try { path = Regex.Unescape(match.Groups[1].Value); } catch { path = match.Groups[1].Value; }
+                if (!string.IsNullOrWhiteSpace(path)) yield return path;
+            }
         }
 
         // 从Steam配置文件读取所有Steam库路径
@@ -179,28 +247,20 @@ namespace DLSSFrameGenEnabler_WinUI3.Services
             var paths = new List<string>();
             try
             {
-                // 常见的Steam安装路径
-                var possibleSteamPaths = new[]
-                {
-                    @"C:\Program Files (x86)\Steam",
-                    @"C:\Program Files\Steam",
-                    @"D:\Steam",
-                    @"E:\Steam",
-                    @"F:\Steam",
-                    @"G:\Steam"
-                };
-
                 string? steamInstallPath = null;
-                foreach (var p in possibleSteamPaths)
+
+                // 注册表优先：HKCU\Software\Valve\Steam 的 SteamPath 最贴近当前用户实际安装位置。
+                try
                 {
-                    if (Directory.Exists(p))
+                    using var userKey = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\Valve\Steam");
+                    var userPath = userKey?.GetValue("SteamPath") as string;
+                    if (!string.IsNullOrWhiteSpace(userPath) && Directory.Exists(userPath))
                     {
-                        steamInstallPath = p;
-                        break;
+                        steamInstallPath = userPath;
                     }
                 }
+                catch { }
 
-                // 从注册表读取Steam安装路径
                 if (steamInstallPath == null)
                 {
                     try
@@ -218,32 +278,52 @@ namespace DLSSFrameGenEnabler_WinUI3.Services
                     catch { }
                 }
 
+                if (steamInstallPath == null)
+                {
+                    var possibleSteamPaths = new List<string>
+                    {
+                        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86), "Steam"),
+                        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "Steam"),
+                        @"C:\Program Files (x86)\Steam",
+                        @"C:\Program Files\Steam",
+                        @"C:\Steam",
+                        @"D:\Steam",
+                        @"E:\Steam",
+                        @"F:\Steam",
+                        @"G:\Steam"
+                    };
+                    foreach (var p in possibleSteamPaths.Where(Directory.Exists))
+                    {
+                        steamInstallPath = p;
+                        break;
+                    }
+                }
+
                 if (steamInstallPath == null) return paths;
 
                 // Steam安装目录本身就是一个库
                 paths.Add(steamInstallPath);
 
-                // 读取libraryfolders.vdf获取其他库
-                var vdfPath = Path.Combine(steamInstallPath, "steamapps", "libraryfolders.vdf");
-                if (File.Exists(vdfPath))
+                // 旧版 libraryfolders.vdf 在 steamapps 下，新版还会写到 config 下。
+                var vdfPaths = new[]
                 {
-                    var lines = File.ReadAllLines(vdfPath);
-                    foreach (var line in lines)
+                    Path.Combine(steamInstallPath, "steamapps", "libraryfolders.vdf"),
+                    Path.Combine(steamInstallPath, "config", "libraryfolders.vdf")
+                };
+                foreach (var vdfPath in vdfPaths)
+                {
+                    foreach (var path in ReadSteamLibraryPathsFromVdf(vdfPath))
                     {
-                        // 匹配 "path"		"G:\SteamLibrary" 这种格式
-                        var trimmed = line.Trim();
-                        if (trimmed.StartsWith("\"path\"", StringComparison.OrdinalIgnoreCase))
+                        try
                         {
-                            var parts = trimmed.Split(new[] { '\t', ' ' }, StringSplitOptions.RemoveEmptyEntries);
-                            if (parts.Length >= 2)
+                            string normalized = Path.GetFullPath(path);
+                            if (Directory.Exists(normalized) &&
+                                !paths.Contains(normalized, StringComparer.OrdinalIgnoreCase))
                             {
-                                var path = parts[1].Trim('"');
-                                if (!string.IsNullOrEmpty(path) && Directory.Exists(path) && !paths.Contains(path, StringComparer.OrdinalIgnoreCase))
-                                {
-                                    paths.Add(path);
-                                }
+                                paths.Add(normalized);
                             }
                         }
+                        catch { }
                     }
                 }
             }

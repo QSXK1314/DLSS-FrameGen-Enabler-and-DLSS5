@@ -230,6 +230,7 @@
     'hsf.note3': '· RTX 50 supports high multipliers natively; RTX 20/30/40 are normally limited to 2X. Click “Install MFG-Unlocker” to put it into the HSF helper mods folder and unlock 3X-6X. For native DX12, still follow the official MFG-Unlocker guide and rename the DLL next to the game exe; if the game provider reports max frames 1, 3X+ still cannot be enabled.',
     'hsf.note4': '· Single-player games only. Never use with online anti-cheat. HSF 0.13 is a preview; some games may crash or show HUD ghosting.',
     'hsf.note5': '· After installing, press Home in game to open ReShade and enable HSF under Add-ons. Restart after changing API, resolution or game updates.',
+    'hsf.note6': '· Reflex 2 Frame Warp (BETA): 64-bit DX12 games only. The built-in pack now includes NVIDIA nvngx_latewarp.dll under HSF_streamline, and the HSF installer copies it into the game folder. Press Home in game and enable “REFLEX 2 BETA” in the HSF menu, then restart the game after switching; not compatible with ReLimiter yet.',
     'hsf.ready': 'Ready',
     'hsf.missing': 'Missing',
     'hsf.installed': 'HSF installed',
@@ -269,6 +270,9 @@
     'update.v180a3': '· Fixed MFG crashing when NVIDIA App Smooth Motion is enabled: installing MFG detects Smooth Motion, offers to disable it and continue, and blocks enabling Smooth Motion while MFG is active. Restore now retries locked files, removes all newly added patch files and RTXMFG-Streamline / MFG-Unlocker folders, and reports failure instead of claiming success when files remain or no backup exists.',
     'update.v180a4': '· This V1.80 beta also serves as the target of the incremental update package based on V1.77.1.',
     'update.v180a5': '· List view now also shows native support badges: MFG for native multi-frame generation, DLSS for native DLSS only.',
+    'update.v180a6': '· HSF now supports Reflex 2 Frame Warp (BETA, 64-bit DX12 only): the bundled NVIDIA nvngx_latewarp.dll is placed in HSF_streamline and installed with HSF; existing HSF installs can add the file from the game card, then enable “REFLEX 2 BETA” in the HSF menu in game.',
+    'update.v180a7': '· Home covers and list rows now show installed frame-generation mods: only Smooth Motion and HSF are detected. Smooth Motion covers both the official NVIDIA driver profile and the RTX 20/30 patch; installed mods appear as colored badges.',
+    'update.v180a8': '· Game library scanning now follows STARs BOX (Orbit): Steam only adds apps from appmanifest_*.acf with StateFlags Fully Installed (bit 4) and skips Spacewar / Steamworks Common Redistributables, so uninstalled leftover folders under steamapps\common are no longer added; Steam library paths now also read HKCU SteamPath and config\libraryfolders.vdf.',
     'update.v1771Title': 'V1.77.1 Update Notes',
     'update.v1771a1': '· SM86 is upgraded to 0.4.3-bugfix2, a critical hotfix for the 0.4.3-bugfix import-table regression; all bugfix stability fixes are included.',
     'update.v1771a2': '· Fixes the Windows 10 19045 + Engine=XeSS “root signature deserializer failed: 0x80004002 → 0xbad00001” error, and OptiScaler .asi deployment failing with load_error 182 / No DLSSG Support.',
@@ -844,6 +848,13 @@
     var nativeBadge = g.supportsFrameGen
       ? '<span class="native-badge mfg">' + L('多帧生成', 'MFG') + '</span>'
       : (g.supportsDlss ? '<span class="native-badge dlss">DLSS</span>' : '');
+    var modBadges = '';
+    if (g.modSmoothMotion) modBadges += '<span class="mod-badge sm" title="' + esc(L('已在帧生成mod中开启 Smooth Motion', 'Smooth Motion enabled in Frame Gen Mods')) + '">Smooth Motion</span>';
+    if (g.modHsf) modBadges += '<span class="mod-badge hsf" title="' + esc(L('已安装 HSF 帧生成', 'HSF Frame Gen installed')) + '">HSF</span>';
+    var posterMods = modBadges ? '<div class="poster-mods">' + modBadges + '</div>' : '';
+    var listBadges = (nativeBadge || modBadges)
+      ? '<div class="list-native">' + nativeBadge + modBadges + '</div>'
+      : '';
     var posterClass = g.poster ? 'poster' : 'poster no-poster';
     var posterImg = g.poster ? '<img class="poster-img" src="' + esc(g.poster) + '" alt="" loading="lazy" draggable="false">' : '';
     var posterFallback = g.icon
@@ -853,11 +864,12 @@
       '<div class="' + posterClass + '">' + posterImg +
       '<div class="poster-fallback">' + posterFallback + '</div>' +
       '<div class="poster-shade"></div>' +
+      posterMods +
       '<div class="poster-top">' + nativeBadge + '<span class="status ' + statusClass + '">' + statusText + '</span></div>' +
       '</div>' +
       '<div class="icon-box">' + icon + '</div>' +
       '<div class="meta"><div class="name-row"><div class="name">' + esc(g.name) + '</div>' +
-      (nativeBadge ? '<div class="list-native">' + nativeBadge + '</div>' : '') + '</div>' +
+      listBadges + '</div>' +
       '<div class="path">' + esc(g.exe) + '</div>' + tags + '</div>' +
       '<div class="card-right">' +
       '<div class="status ' + statusClass + '">' + statusText + '</div>' +
@@ -1541,7 +1553,7 @@
     if (!hsfData) {
       badge.className = 'sm-badge';
       badge.textContent = L('检测中…', 'Checking…');
-      var loadingIds = ['hsfPackage', 'hsfGpu', 'hsfAddon', 'hsfReShade'];
+      var loadingIds = ['hsfPackage', 'hsfGpu', 'hsfAddon', 'hsfReShade', 'hsfReflex2'];
       loadingIds.forEach(function (id) {
         var el = document.getElementById(id);
         if (el) el.textContent = '—';
@@ -1579,6 +1591,12 @@
       reshadeEl.textContent = (pack.reshade64Ready && pack.reshade32Ready)
         ? L('6.8 add-on 已内置', '6.8 add-on bundled')
         : L('缺少基础 DLL', 'Base DLL missing');
+    }
+    var reflexEl = document.getElementById('hsfReflex2');
+    if (reflexEl) {
+      reflexEl.textContent = pack.reflex2Ready
+        ? L('0.13 BETA 已内置', '0.13 BETA bundled')
+        : L('缺少 nvngx_latewarp.dll', 'nvngx_latewarp.dll missing');
     }
 
     if (badge) {
@@ -1685,6 +1703,8 @@
           ? L('英文原版菜单', 'English menu')
           : (g.installedLanguage === 'zh-CN' ? L('中文菜单', 'Chinese menu') : L('菜单语言未知', 'Menu language unknown'));
         html += '<span class="sm-mini ' + (g.languageMismatch ? 'warn' : '') + '">' + esc(installedLang) + '</span>';
+        html += '<span class="sm-mini ' + (g.reflex2Installed ? 'ok' : 'warn') + '">' +
+          (g.reflex2Installed ? L('Reflex 2：文件已就绪', 'Reflex 2: files ready') : L('Reflex 2：未补齐文件', 'Reflex 2: files missing')) + '</span>';
       } else {
         var mode = g.installMode || 'auto';
         html += '<select class="hsf-dir-select" data-hsf-dir="' + esc(g.exe) + '" title="' +
@@ -1715,6 +1735,10 @@
         if (!g.mfgUnlockerInstalled && g.canInstallMfg) {
           html += '<button class="pill primary" data-hsf-mfg="' + esc(g.exe) + '">' +
             L('安装 MFG-Unlocker', 'Install MFG-Unlocker') + '</button>';
+        }
+        if (!g.reflex2Installed && pack.reflex2Ready) {
+          html += '<button class="pill primary" data-hsf-install="' + esc(g.exe) + '">' +
+            L('补齐 Reflex 2 文件', 'Add Reflex 2 files') + '</button>';
         }
         html += '<button class="pill danger" data-hsf-restore="' + esc(g.exe) + '">' + L('还原', 'Restore') + '</button>';
       } else {

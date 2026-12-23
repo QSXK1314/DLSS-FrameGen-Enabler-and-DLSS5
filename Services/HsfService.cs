@@ -23,6 +23,7 @@ namespace DLSSFrameGenEnabler_WinUI3.Services;
 public static class HsfService
 {
     public const string HsfVersion = "0.13";
+    public const string Reflex2FileName = "nvngx_latewarp.dll";
     public const int MenuLanguageFollowApp = 0;
     public const int MenuLanguageChinese = 1;
     public const int MenuLanguageEnglish = 2;
@@ -77,6 +78,7 @@ public static class HsfService
         public bool ReShade64Ready { get; set; }
         public bool ReShade32Ready { get; set; }
         public bool MfgUnlockerReady { get; set; }
+        public bool Reflex2Ready { get; set; }
         public long Addon64Size { get; set; }
         public long Addon32Size { get; set; }
         public long OriginalAddon64Size { get; set; }
@@ -120,6 +122,7 @@ public static class HsfService
         public bool LumeniteDetected { get; set; }
         public string FlowSourceName { get; set; } = "";
         public bool MfgUnlockerInstalled { get; set; }
+        public bool Reflex2Installed { get; set; }
         public bool CanInstallLaunchPad { get; set; }
         public bool CanInstallMfgUnlocker { get; set; }
     }
@@ -179,6 +182,7 @@ public static class HsfService
                 string originalAddon64 = Path.Combine(OriginalAddonRoot, "hsf.addon64");
                 string originalAddon32 = Path.Combine(OriginalAddonRoot, "hsf.addon32");
                 string streamline = Path.Combine(PatchRoot, "HSF_streamline", "nvngx_dlssg.dll");
+                string latewarp = Path.Combine(PatchRoot, "HSF_streamline", Reflex2FileName);
                 string xessFg = Path.Combine(PatchRoot, "HSF_streamline", "libxess_fg.dll");
                 string xell = Path.Combine(PatchRoot, "HSF_streamline", "libxell.dll");
                 string fx = Path.Combine(PatchRoot, "reshade-shaders", "Shaders", "HSF.fx");
@@ -195,6 +199,7 @@ public static class HsfService
                 info.ReShade64Ready = File.Exists(reshade64);
                 info.ReShade32Ready = File.Exists(reshade32);
                 info.MfgUnlockerReady = File.Exists(mfgUnlocker);
+                info.Reflex2Ready = File.Exists(latewarp);
                 if (info.MfgUnlockerReady)
                 {
                     FileInfo f = new FileInfo(mfgUnlocker);
@@ -342,6 +347,7 @@ public static class HsfService
         bool fontAddon = File.Exists(Path.Combine(installDir, "HSF-Font.addon64")) ||
             File.Exists(Path.Combine(installDir, "HSF-Font.addon32"));
         bool streamline = File.Exists(Path.Combine(installDir, "HSF_streamline", "nvngx_dlssg.dll"));
+        status.Reflex2Installed = File.Exists(Path.Combine(installDir, "HSF_streamline", Reflex2FileName));
         bool fx = File.Exists(Path.Combine(installDir, "reshade-shaders", "Shaders", "HSF.fx"));
         bool ini = File.Exists(Path.Combine(installDir, "HSF.ini"));
         bool manifest = File.Exists(Path.Combine(status.BackupPath, "install.json"));
@@ -390,6 +396,12 @@ public static class HsfService
                         "The Chinese HSF menu is installed. Reinstall to switch to the original English build.")
                     : T("已安装英文原版 HSF；重新安装会切换为简体中文版。",
                         "The original English HSF menu is installed. Reinstall to switch to Simplified Chinese.");
+            }
+            else if (package.Reflex2Ready && !status.Reflex2Installed)
+            {
+                status.CanInstall = true;
+                status.Message = T("已安装 HSF；再次安装可补齐 Reflex 2 所需的 nvngx_latewarp.dll。",
+                    "HSF is installed; install again to add the nvngx_latewarp.dll needed for Reflex 2.");
             }
             else
             {
@@ -474,6 +486,57 @@ public static class HsfService
         GameStatus status = GetStatus(game.ExePath, game);
         if (status.Installed && !status.LanguageMismatch)
         {
+            // 旧版安装缺少 Reflex 2 的 nvngx_latewarp.dll：只补这一个文件并记入清单，
+            // 不重装整套 HSF，也不影响已安装的 LaunchPad / MFG-Unlocker。
+            if (package.Reflex2Ready && !status.Reflex2Installed)
+            {
+                try
+                {
+                    string repairDir = !string.IsNullOrWhiteSpace(status.InstallDir)
+                        ? status.InstallDir
+                        : ResolveInstallDir(game, Path.GetDirectoryName(game.ExePath) ?? "");
+                    string repairBackupDir = status.BackupPath;
+                    Manifest? repairManifest = ReadManifest(repairBackupDir);
+                    if (repairManifest == null)
+                    {
+                        return new InstallResult
+                        {
+                            Success = false,
+                            Error = T("读取 HSF 安装记录失败，无法补齐 Reflex 2 文件。",
+                                "Could not read the HSF install record; cannot add the Reflex 2 file.")
+                        };
+                    }
+                    repairManifest.Entries ??= new List<ManifestEntry>();
+                    int startIndex = repairManifest.Entries.Count;
+                    string source = Path.Combine(PatchRoot, "HSF_streamline", Reflex2FileName);
+                    string repairTarget = Path.Combine(repairDir, "HSF_streamline", Reflex2FileName);
+                    string repairBackupFilesDir = Path.Combine(repairBackupDir, "backup");
+                    try
+                    {
+                        CopyFileWithBackup(source, repairTarget, repairDir, repairBackupFilesDir, repairManifest);
+                        SaveManifest(repairBackupDir, repairManifest);
+                    }
+                    catch
+                    {
+                        RollbackAddedEntries(repairManifest, startIndex, repairDir, repairBackupDir);
+                        throw;
+                    }
+                    return new InstallResult
+                    {
+                        Success = true,
+                        Message = T("已为已安装的 HSF 补齐 Reflex 2 文件（nvngx_latewarp.dll）。进游戏按 Home 在 HSF 菜单开启「REFLEX 2 BETA」，仅 64 位 DX12 游戏支持，切换后请重启游戏。",
+                            "Added nvngx_latewarp.dll for Reflex 2 to the existing HSF install. Press Home in game and enable “REFLEX 2 BETA” in the HSF menu; 64-bit DX12 only, restart the game after switching.")
+                    };
+                }
+                catch (Exception ex)
+                {
+                    return new InstallResult
+                    {
+                        Success = false,
+                        Error = T("补齐 Reflex 2 文件失败：" + ex.Message, "Failed to add the Reflex 2 file: " + ex.Message)
+                    };
+                }
+            }
             return new InstallResult
             {
                 Success = true,
