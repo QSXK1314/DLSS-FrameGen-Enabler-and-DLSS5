@@ -672,7 +672,7 @@ body::after{
       </div>
       <div class="hero-note">
         <span><i></i>稳定版 V1.57 · 完整包，解压即用</span>
-        <span><i></i>测试版 V1.77.1 · 完整包，解压即用</span>
+        <span><i></i>测试版 V1.80 · 增量包（需 V1.77.1 基线）</span>
       </div>
       <div class="hero-stats" aria-label="产品要点">
         <div><strong>6<em>X</em></strong><span>最高插帧倍率</span></div>
@@ -768,26 +768,26 @@ body::after{
         <article class="feature-card reveal" style="--delay:.03s">
           <div class="feature-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18M3 12h18M5.6 5.6l12.8 12.8M18.4 5.6 5.6 18.4"/></svg></div>
           <h3>DLSS 5 解锁</h3>
-          <p>GITC DLSS5 1.7.0 与 2.0.0 双版本可选，覆盖 DX11 / DX12、RE 引擎、DX9 32/64 位等场景。</p>
-          <span class="feature-tag">GITC 1.7 / 2.0</span>
+          <p>集成 GITC DLSS5 2.1.0，修复与 MFG Unlocker 的钩子冲突，可与 MFG 方案同时开启，覆盖 DX11 / DX12 等场景。</p>
+          <span class="feature-tag">GITC 2.1.0</span>
         </article>
         <article class="feature-card reveal" style="--delay:.08s">
           <div class="feature-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 16V8m4 8V5m4 11V9m4 7v8m4-4v4"/></svg></div>
           <h3>多帧生成</h3>
-          <p>MFG 与 SM86 两条路线统一入口，RTX 40 系提供经典 / 高级模式，按游戏单独选择方案。</p>
-          <span class="feature-tag">MFG / SM86</span>
+          <p>多帧生成按钮开放给全游戏：原生支持在封面和列表显示绿色标签，只支持 DLSS 或不支持原生 DLSS 的游戏走 MFG 方案。</p>
+          <span class="feature-tag">ALL GAMES · MFG 1.8.1</span>
         </article>
         <article class="feature-card reveal" style="--delay:.13s">
           <div class="feature-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h3l2-6 4 12 2-6h5"/></svg></div>
           <h3>Smooth Motion</h3>
-          <p>为不支持原生帧生成的游戏提供 AI 插帧。RTX 40/50 走官方驱动，RTX 20/30 使用内置 Mod。</p>
+          <p>为不支持原生帧生成的游戏提供 AI 插帧。RTX 40/50 走官方驱动，RTX 20/30 使用内置 Mod；主页会显示已安装状态。</p>
           <span class="feature-tag">BETA CHANNEL</span>
         </article>
         <article class="feature-card reveal" style="--delay:.18s">
           <div class="feature-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 3 7.5v9L12 21l9-4.5v-9L12 3Z"/><path d="m3 7.5 9 4.5 9-4.5M12 12v9"/></svg></div>
           <h3>HSF 帧生成</h3>
-          <p>ReShade add-on 捕获画面并交给 DLSS-G，支持 DX9 / DX11 / DX12 / Vulkan，最高 6X 插帧。</p>
-          <span class="feature-tag">UP TO 6X</span>
+          <p>HSF 0.13 简体中文 addon，支持 Reflex 2 Frame Warp（BETA）；LaunchPad 可在线下载或导入本地文件并校验 SHA-256，最高 6X 插帧。</p>
+          <span class="feature-tag">HSF 0.13 · REFLEX 2</span>
         </article>
         <article class="feature-card reveal" style="--delay:.23s">
           <div class="feature-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3 2"/></svg></div>
@@ -798,7 +798,7 @@ body::after{
         <article class="feature-card reveal" style="--delay:.28s">
           <div class="feature-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16v11H4V7Zm3 0V4h10v3M8 13h8"/></svg></div>
           <h3>安装 / 还原闭环</h3>
-          <p>安装记录、文件备份与一键还原统一管理，旧版根目录安装也能正确恢复后再重新部署。</p>
+          <p>安装记录、文件备份与一键还原统一管理，MFG 1.8.1 新增补丁可完整清理，旧版根目录安装也能正确恢复。</p>
           <span class="feature-tag">SAFE ROLLBACK</span>
         </article>
       </div>
@@ -816,20 +816,20 @@ body::after{
         <article class="route-card reveal" style="--delay:.03s">
           <div class="route-no">01</div>
           <h3>MFG / SM86</h3>
-          <p>RTX 40 系高级路线。MFG 与 SM86 二选一，SM86 不替换游戏原文件，可搭配 DLSS 超分与 XeSS 补帧。</p>
-          <div class="route-tags"><span class="chip hot">RTX 40</span><span class="chip">经典 / 高级</span><span class="chip">不替换原文件</span></div>
+          <p>多帧生成按钮全游戏开放：原生多帧生成只放一个 MFG.dll，只支持 DLSS 或不支持 DLSS 的游戏也走 MFG 方案，SM86 仅限原生多帧生成游戏。</p>
+          <div class="route-tags"><span class="chip hot">MFG 1.8.1</span><span class="chip">全游戏开放</span><span class="chip">SM86 原生专用</span></div>
         </article>
         <article class="route-card reveal" style="--delay:.08s">
           <div class="route-no">02</div>
           <h3>Smooth Motion</h3>
-          <p>面向没有原生帧生成的游戏。逐游戏开关，可选择组合 API 或单一 API，状态与日志都在页面里。</p>
+          <p>面向没有原生帧生成的游戏。逐游戏开关，可选择组合 API 或单一 API，状态与日志都在页面里；主页显示已安装状态。</p>
           <div class="route-tags"><span class="chip hot">RTX 20–50</span><span class="chip">AI 插帧</span><span class="chip">Beta</span></div>
         </article>
         <article class="route-card reveal" style="--delay:.13s">
           <div class="route-no">03</div>
           <h3>HSF</h3>
-          <p>ReShade 6.8 add-on + HSF，将画面、深度和运动数据交给 DLSS-G。Vulkan / DX11 / 无 DLSS 的 DX12 可加装 LaunchPad。</p>
-          <div class="route-tags"><span class="chip hot">DX9–Vulkan</span><span class="chip">最高 6X</span><span class="chip">LaunchPad</span></div>
+          <p>ReShade 6.8 add-on + HSF 0.13，将画面、深度和运动数据交给 DLSS-G。支持 Reflex 2 BETA；Vulkan / DX11 / 无 DLSS 的 DX12 可加装 LaunchPad，支持本地导入。</p>
+          <div class="route-tags"><span class="chip hot">DX9–Vulkan</span><span class="chip">最高 6X</span><span class="chip">Reflex 2</span></div>
         </article>
         <article class="route-card reveal" style="--delay:.18s">
           <div class="route-no">04</div>
@@ -845,8 +845,8 @@ body::after{
     <div class="container">
       <div class="section-head reveal">
         <div class="kicker">DOWNLOAD</div>
-        <h2>一个完整包，<span>一次装好。</span></h2>
-        <p>V1.57 与 V1.77.1 都改成完整包：补丁、组件、第三方许可与源码清单一次给全，不用再先装基线。</p>
+        <h2>稳定版完整包，<br><span>测试版增量更新。</span></h2>
+        <p>稳定版 V1.57 仍是完整包，补丁、组件、第三方许可与源码清单一次给全；测试版 V1.80 基于 V1.77.1 完整包的增量更新，先装基线再覆盖即可。</p>
       </div>
 
       <div class="download-shell reveal">
@@ -855,7 +855,7 @@ body::after{
             <h3>选择你的更新通道</h3>
             <p>不确定选哪个，就先用稳定版。喜欢尝鲜、愿意反馈问题，再走测试版。</p>
           </div>
-          <div class="channel-note">两个通道都是完整包<br>解压后直接运行 DFGE.exe</div>
+          <div class="channel-note">稳定版：完整包，解压即用<br>测试版：增量包，需 V1.77.1 基线</div>
         </div>
 
         <div class="download-grid">
@@ -891,30 +891,31 @@ body::after{
           <article class="version-card beta">
             <div class="version-head">
               <span class="channel beta"><i></i>BETA</span>
-              <span class="build">V1.77.1.0</span>
+              <span class="build">V1.80.0.0</span>
             </div>
-            <h4>测试版 <small>尝鲜试用 · 可能继续调整</small></h4>
+            <h4>测试版 <small>尝鲜试用 · 基于 V1.77.1 的增量更新</small></h4>
             <ul>
-              <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 4 4L19 6"/></svg>SM86 多帧生成 0.4.3-bugfix2</li>
-              <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 4 4L19 6"/></svg>MFG 1.7.3 与 HSF 0.10.1 同步</li>
-              <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 4 4L19 6"/></svg>外置捕获实验路线（窗口化 / 无边框）</li>
-              <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 4 4L19 6"/></svg>版本号与更新记录同步到 V1.77.1.0</li>
+              <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 4 4L19 6"/></svg>HSF 0.13 与 MFG-Unlocker 1.8.1 官方部署结构</li>
+              <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 4 4L19 6"/></svg>多帧生成全游戏开放，封面 / 列表显示原生 DLSS / 多帧生成标签</li>
+              <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 4 4L19 6"/></svg>HSF 支持 Reflex 2 BETA；主页显示已装 Smooth Motion / HSF</li>
+              <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 4 4L19 6"/></svg>扫描只收录已安装游戏；LaunchPad 支持本地导入与 SHA-256 校验</li>
             </ul>
             <div class="version-actions">
-              <a class="btn btn-primary" href="https://github.com/QSXK1314/DLSS-FrameGen-Enabler-and-DLSS5/releases/download/V1.77.1-beta/DFGE-V1.77.1.Beta.zip" target="_blank" rel="noopener">
-                下载 V1.77.1 完整包（1.97 GB）
+              <a class="btn btn-primary" href="https://github.com/QSXK1314/DLSS-FrameGen-Enabler-and-DLSS5/releases/download/V1.80-beta/DFGE-V1.80.Beta.zip" target="_blank" rel="noopener">
+                下载 V1.80 增量包（89.69 MB）
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0 5-5m-5 5-5-5M5 21h14"/></svg>
               </a>
             </div>
             <div class="small-actions">
-              <a class="btn btn-secondary" href="https://api.gitproxy.dev/github.com/QSXK1314/DLSS-FrameGen-Enabler-and-DLSS5/releases/download/V1.77.1-beta/DFGE-V1.77.1.Beta.zip" target="_blank" rel="noopener" title="V1.77.1 完整包国内加速；不通请用备用加速或官方链接">V1.77.1 加速</a>
-              <a class="btn btn-secondary" href="https://gh-proxy.org/https://github.com/QSXK1314/DLSS-FrameGen-Enabler-and-DLSS5/releases/download/V1.77.1-beta/DFGE-V1.77.1.Beta.zip" target="_blank" rel="noopener" title="V1.77.1 完整包备用加速；不通请用官方链接">备用加速</a>
+              <a class="btn btn-secondary" href="https://github.com/QSXK1314/DLSS-FrameGen-Enabler-and-DLSS5/releases/download/V1.77.1-beta/DFGE-V1.77.1.Beta.zip" target="_blank" rel="noopener" title="首次使用测试版需先下载 V1.77.1 完整包作为基线">V1.77.1 基线完整包（1.97 GB）</a>
+              <a class="btn btn-secondary" href="https://api.gitproxy.dev/github.com/QSXK1314/DLSS-FrameGen-Enabler-and-DLSS5/releases/download/V1.80-beta/DFGE-V1.80.Beta.zip" target="_blank" rel="noopener" title="V1.80 增量包国内加速；不通请用备用加速或官方链接">V1.80 加速</a>
+              <a class="btn btn-secondary" href="https://gh-proxy.org/https://github.com/QSXK1314/DLSS-FrameGen-Enabler-and-DLSS5/releases/download/V1.80-beta/DFGE-V1.80.Beta.zip" target="_blank" rel="noopener" title="V1.80 增量包备用加速；不通请用官方链接">备用加速</a>
             </div>
             <div class="hash-list" aria-label="SHA-256 校验值">
               <div class="hash-head"><span>SHA-256 校验</span><span>下载后可复制核对</span></div>
-              <div class="hash-row"><span class="hash-label">V1.77.1</span><code>3017cb08698291837635acbc54f6c4a61a48eae6416b022376b0a86eede70e78</code><button class="copy-btn" type="button" data-copy="3017cb08698291837635acbc54f6c4a61a48eae6416b022376b0a86eede70e78">复制</button></div>
+              <div class="hash-row"><span class="hash-label">V1.80</span><code>b8a3ecc6ec776b4b0d45b0d92ba4b67971f73e142b8910fceaf0dafac5a69c0e</code><button class="copy-btn" type="button" data-copy="b8a3ecc6ec776b4b0d45b0d92ba4b67971f73e142b8910fceaf0dafac5a69c0e">复制</button></div>
             </div>
-            <p class="fine">完整包 1.97 GB · 含全部补丁、组件与源码清单，解压即用。</p>
+            <p class="fine">增量包 89.69 MB · 需先安装 V1.77.1 完整包，再解压覆盖；覆盖前请关闭 DFGE。</p>
           </article>
         </div>
 
@@ -989,7 +990,18 @@ body::after{
               <span class="channel beta"><i></i>BETA</span>
               <h3>测试版</h3>
             </div>
-            <span class="log-stamp">LATEST<br>V1.77.1</span>
+            <span class="log-stamp">LATEST<br>V1.80</span>
+          </div>
+          <div class="log-entry">
+            <div class="log-meta"><span class="log-ver">V1.80</span><span class="log-date">2026.12.23</span></div>
+            <ul>
+              <li>版本号提升到 V1.80.0.0，整合 V1.77.1 基线以来更新：HSF 0.13 中英文 addon、MFG-Unlocker 1.8.1 官方部署结构。</li>
+              <li>多帧生成按钮全游戏开放；封面与列表模式显示原生「多帧生成 / DLSS」绿色标签，无原生支持的游戏不显示标签。</li>
+              <li>HSF 支持 Reflex 2 Frame Warp（BETA），内置 nvngx_latewarp.dll；主页显示已安装的 Smooth Motion / HSF。</li>
+              <li>扫描游戏库只收录已安装游戏；MFG 1.8.1 还原会清理新增补丁文件；LaunchPad 支持本地导入与 SHA-256 校验。</li>
+              <li>发布基于 V1.77.1 完整包的增量包（89.69 MB），旧版增量包不再需要。</li>
+            </ul>
+            <a class="rel" href="https://github.com/QSXK1314/DLSS-FrameGen-Enabler-and-DLSS5/releases/tag/V1.80-beta" target="_blank" rel="noopener">Release ↗</a>
           </div>
           <div class="log-entry">
             <div class="log-meta"><span class="log-ver">V1.77.1</span><span class="log-date">2026.12.08</span></div>
@@ -1118,7 +1130,7 @@ body::after{
       <div class="faq-list reveal">
         <details class="faq-item">
           <summary>稳定版和测试版怎么选？</summary>
-          <p>想稳定日常使用，选 <b>稳定版 V1.57</b>；想尝鲜、愿意反馈问题，选 <b>测试版 V1.77.1</b>。两个通道的文件各自独立，不要互相覆盖。</p>
+          <p>想稳定日常使用，选 <b>稳定版 V1.57</b>；想尝鲜、愿意反馈问题，选 <b>测试版 V1.80</b>。测试版 V1.80 是基于 V1.77.1 的增量包，两个通道的文件各自独立，不要互相覆盖。</p>
         </details>
         <details class="faq-item">
           <summary>国内下载很慢怎么办？</summary>
@@ -1129,12 +1141,12 @@ body::after{
           <p>先点同卡片的“备用加速”换一个节点。仍然没有反应时，右键复制按钮链接，粘贴到新标签页打开。部分浏览器、下载器或安全软件会拦截跨域附件，或先扫描大文件再开始下载。</p>
         </details>
         <details class="faq-item">
-          <summary>还需要先下载 V1.30 / V1.61-Beta 基线吗？</summary>
-          <p>不需要。V1.57 和 V1.77.1 都已经改成完整包，补丁、组件、第三方许可与源码清单都在里面，解压后直接运行 <b>DFGE.exe</b> 即可；旧版增量包只留在 Releases 的历史记录里，不用再叠加。</p>
+          <summary>V1.80 测试版需要先装基线吗？</summary>
+          <p>需要。先下载 <b>V1.77.1 完整包（1.97 GB）</b>并解压，再把 <b>V1.80 增量包</b>解压覆盖到同一目录即可。稳定版 V1.57 仍是完整包，解压后直接运行 <b>DFGE.exe</b>，不需要叠加任何旧增量包。</p>
         </details>
         <details class="faq-item">
-          <summary>完整包里都有什么？</summary>
-          <p>根目录是 <b>DFGE.exe</b>（启动器）、<b>Feedback.exe</b>（日志反馈工具）和 <b>使用说明</b>，所有运行文件都在 <b>DLSS5+MFG Enable</b> 文件夹里，补丁放在其中的 <b>Patches</b> 子目录。遇到问题先不要继续操作，用 Feedback 导出日志再反馈。</p>
+          <summary>完整包和增量包里都有什么？</summary>
+          <p>稳定版完整包根目录是 <b>DFGE.exe</b>（启动器）、<b>Feedback.exe</b>（日志反馈工具）和 <b>使用说明</b>，所有运行文件都在 <b>DLSS5+MFG Enable</b> 文件夹里，补丁放在其中的 <b>Patches</b> 子目录。测试版 V1.80 增量包内是更新后的 <b>DLSS5+MFG Enable</b> 文件夹，以及 <b>增量包说明.txt</b> 和 <b>增量包清单.csv</b>。遇到问题先不要继续操作，用 Feedback 导出日志再反馈。</p>
         </details>
         <details class="faq-item">
           <summary>安装后可以还原吗？</summary>
