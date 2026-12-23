@@ -179,6 +179,7 @@
           <div class="doc-li" data-i18n="update.v180a6">· HSF 支持 Reflex 2 Frame Warp（BETA，仅 64 位 DX12）：内置 NVIDIA nvngx_latewarp.dll 到 HSF_streamline，安装 HSF 时一并写入游戏目录；旧版已安装 HSF 的游戏可在卡片上一键补齐该文件，进游戏按 Home 在 HSF 菜单开启「REFLEX 2 BETA」。</div>
           <div class="doc-li" data-i18n="update.v180a7">· 主页封面与列表同步显示已安装的帧生成 Mod：只识别 Smooth Motion 与 HSF；Smooth Motion 同时识别 NVIDIA 官方驱动 profile 已开启和 RTX 20/30 内置补丁已部署，已安装会显示对应彩色标签。</div>
           <div class="doc-li" data-i18n="update.v180a8">· 游戏库扫描参考 STARs BOX（Orbit）：Steam 只读取 appmanifest_*.acf 且仅保留 StateFlags 含 Fully Installed（第 4 位）的已安装游戏，并跳过 Spacewar / Steamworks 公共组件，不再把 steamapps\common 里已卸载残留目录加进列表；Steam 库路径同步支持 HKCU SteamPath 与 config\libraryfolders.vdf。</div>
+          <div class="doc-li" data-i18n="update.v180a9">· HSF LaunchPad 光流源支持在线下载或导入本地文件：点击「安装 LaunchPad」会弹出选择，可继续从 iMMERSE 官方 GitHub 下载，也可选择本地 iMMERSE ZIP 压缩包或 MartysMods_LAUNCHPAD.fx；本地文件会先用 SHA-256 核对全部 LaunchPad 必需文件，确认是官方版本后自动安装。</div>
         </div>
         <div class="doc-card">
           <div class="doc-h" data-i18n="update.v1771Title">V1.77.1 更新内容</div>
@@ -494,7 +495,7 @@
         <div class="doc-card">
           <div class="doc-h" data-i18n="hsf.notesTitle">说明</div>
           <div class="doc-li" data-i18n="hsf.note1">· HSF 不是独立程序，而是 ReShade add-on：本页会安装/复用 ReShade 6.8 add-on 版，再放入 hsf.addon64/32、HSF_streamline、HSF.fx 和 HSF.ini。</div>
-          <div class="doc-li" data-i18n="hsf.note2">· DX12 游戏如果自身已启用 DLSS，可以直接读取游戏的 DLSS 数据；DX9 / DX11 / Vulkan 和没有 DLSS 的 DX12 游戏，可点游戏卡片里的「安装 LaunchPad」一键补齐 iMMERSE LaunchPad 光流源（从 iMMERSE 官方 GitHub 下载，不随本软件分发）。LaunchPad 的光流质量比默认 NVOF 更好，鬼影会明显减少，建议优先安装。</div>
+          <div class="doc-li" data-i18n="hsf.note2">· DX12 游戏如果自身已启用 DLSS，可以直接读取游戏的 DLSS 数据；DX9 / DX11 / Vulkan 和没有 DLSS 的 DX12 游戏，可点游戏卡片里的「安装 LaunchPad」补齐 iMMERSE LaunchPad 光流源。支持从 iMMERSE 官方 GitHub 在线下载，或导入本地 iMMERSE ZIP 压缩包 / MartysMods_LAUNCHPAD.fx；导入本地文件会用 SHA-256 校验全部必需文件，通过后自动安装。LaunchPad 的光流质量比默认 NVOF 更好，鬼影会明显减少，建议优先安装。</div>
           <div class="doc-li" data-i18n="hsf.note3">· RTX 50 原生支持高倍率；RTX 20/30/40 原生通常只有 2X，点游戏卡片里的「安装 MFG-Unlocker」即可在 HSF helper 的 mods 目录里解锁 3X-6X。DX12 游戏的原生路线仍需按 MFG-Unlocker 官方说明把 DLL 改名放到游戏 exe 旁；如果游戏 provider 报告 max frames 1，3X+ 仍然开不了。</div>
           <div class="doc-li" data-i18n="hsf.note4">· 仅限单机游戏。任何带在线反作弊的游戏都不要使用；HSF 目前是 0.13 preview，部分游戏可能崩溃或 HUD 重影。</div>
           <div class="doc-li" data-i18n="hsf.note5">· 装好后进游戏按 Home 打开 ReShade 菜单，在 Add-ons 里启用 HSF；切换 API、改分辨率或更新游戏后建议重新进一次。</div>
@@ -947,7 +948,7 @@
             <li data-i18n="about.thanks6">• Smooth Motion Mod（ItsAdeline / NVSmooth30；RTXMFG SmoothMotion-next 社区版）</li>
             <li data-i18n="about.thanks7">• HSF 0.13（Capt-Hunter）</li>
             <li data-i18n="about.thanks8">• MFG-Unlocker（Michael Robles / dashdogy，MIT License）</li>
-            <li data-i18n="about.thanks9">• iMMERSE LaunchPad（Pascal Gilcher / Marty McFly；按原作者许可仅从官方 GitHub 下载，不随本软件分发）</li>
+            <li data-i18n="about.thanks9">• iMMERSE LaunchPad（Pascal Gilcher / Marty McFly；按原作者许可从官方 GitHub 下载或本地导入，不随本软件分发）</li>
             <li data-i18n="about.thanks10">• OptiCaptureHost（MK-JH / tegraultra，GPL-3.0；外置捕获宿主）</li>
             <li data-i18n="about.thanks11">• OptiScaler（janblade / OptiScaler-F5-DLSSNR-Multipass，GPL-3.0；超分与多帧生成）</li>
           </ul>

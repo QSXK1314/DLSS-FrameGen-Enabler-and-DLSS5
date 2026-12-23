@@ -13,7 +13,7 @@
 
 - 官网 / Website：https://qsxk1314.github.io/DLSS-FrameGen-Enabler-and-DLSS5/
 - 全部版本 / All releases：https://github.com/QSXK1314/DLSS-FrameGen-Enabler-and-DLSS5/releases
-- 校验值 / Checksum：`DFGE-V1.80[Beta]-增量包-基于V1.77.1.zip` SHA-256 `6A468B4A4382FF957A96A3A0739FCAAA4D2812AC313DF73C8C754CD483A72038`
+- 校验值 / Checksum：`DFGE-V1.80[Beta]-增量包-基于V1.77.1.zip` SHA-256 `B8A3ECC6EC776B4B0D45B0D92BA4B67971F73E142B8910FCEAF0DAFAC5A69C0E`
 
 - 当前测试版 / Current beta version：**V1.80.0.0**
 - 更新内容版本 / Changelog version：**V1.80（V1.77.1、V1.77、V1.76、V1.75、V1.65 更新内容 + V1.63.2 历史）**
@@ -37,6 +37,9 @@
 
 5. **扫描游戏库只加入已安装游戏**
    参考 STARs BOX（Orbit）的 Steam 扫描逻辑：只读取 `steamapps\appmanifest_*.acf` 且仅保留 `StateFlags` 含 `4`（Fully Installed）的条目，跳过 Spacewar（480）与 Steamworks Common Redistributables（228980）；同时支持 HKCU `SteamPath` 与 `config\libraryfolders.vdf`，不再把 `steamapps\common` 中已卸载的残留目录加入列表。
+
+6. **HSF LaunchPad 支持导入本地文件**
+   点击「安装 LaunchPad」后弹出选择：可继续从 iMMERSE 官方 GitHub 在线下载，也可选择本地文件导入。支持官方 iMMERSE ZIP 压缩包（如 `iMMERSE-main.zip`）或 `MartysMods_LAUNCHPAD.fx`（需保留同级的 `MartysMods` 与 `Textures` 文件夹）；导入前会用 SHA-256 核对全部 LaunchPad 必需文件与官方版本一致，校验通过后自动安装，校验失败则拒绝写入并提示原因。
 
 ## V1.77.1 更新内容 / V1.77.1 Changelog
 

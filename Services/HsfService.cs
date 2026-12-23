@@ -30,6 +30,32 @@ public static class HsfService
     public const string LaunchPadSourceUrl = "https://github.com/martymcmodding/iMMERSE";
     private const string LaunchPadArchiveUrl = "https://github.com/martymcmodding/iMMERSE/archive/refs/heads/main.zip";
     private const string LaunchPadTechnique = "MartysMods_Launchpad@MartysMods_LAUNCHPAD.fx";
+    private const string LaunchPadFxFileName = "MartysMods_LAUNCHPAD.fx";
+    private const long MaxLaunchPadFileBytes = 16 * 1024 * 1024;
+
+    // iMMERSE 官方 main 分支（2026-12）LaunchPad 核心文件的 SHA-256。
+    // 在线下载和导入本地文件都走同一套校验，避免装到旧版、缺文件或被替换的文件。
+    private static readonly Dictionary<string, string> LaunchPadOfficialHashes = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+    {
+        ["Shaders/MartysMods_LAUNCHPAD.fx"] = "FBE62772AD6782F5C8126F73470AE586F5395455719AD90B1287E8BB57B7B033",
+        ["Textures/iMMERSE_bluenoise_opt.png"] = "0B781553F3FE3BA74AB6DAD8D759F3C2A07DA67371A7A1355E6BA738864B53B0",
+        ["Textures/iMMERSE_bluenoise_temporal.png"] = "39F098BF2EDC84ACED80C444095F22F3929510FC1C87B6208156BAA07E0CF3C5",
+        ["Shaders/MartysMods/mmx_bxdf.fxh"] = "2052C6268C5647F67AB5A04D1147FBD0FE15BB9F597A644CC72A06C65DF88E3F",
+        ["Shaders/MartysMods/mmx_camera.fxh"] = "D59BEC69F2AA19F93CC4972FC67DA257B94DB69675BF730BB1D0ED4C6C029566",
+        ["Shaders/MartysMods/mmx_colorspaces.fxh"] = "C5A6DDF47A3896B9C439C440BA3DFE145864D896D89CD78D60D653165B04201E",
+        ["Shaders/MartysMods/mmx_debug.fxh"] = "1425C64BEF0BA76875636C6AEC17F1CE877B434F6ED354CF24B6DA72107C4001",
+        ["Shaders/MartysMods/mmx_deferred.fxh"] = "34EFA062FFB5819AE89855E18060872AB8C50E8C13CF32127E1D49A4B62057E5",
+        ["Shaders/MartysMods/mmx_depth.fxh"] = "14D747980FF5D0E7197BE4E1196361EB51716FD813684EAD0FEFAC23D7EC3DCA",
+        ["Shaders/MartysMods/mmx_fft.fxh"] = "98CD9D4254CE7FE1DA856E649804D672BF009E448F0B87F18AEBA5FD596DA9A3",
+        ["Shaders/MartysMods/mmx_global.fxh"] = "ECBFF2770F0C3AA72442C4F42512C23A23C14759794C71C2F5787F24688F9D30",
+        ["Shaders/MartysMods/mmx_harmonics.fxh"] = "F5C7490C8D5BC85ADAB0FD368DFA857089E766D554273175D91F31D6AE841729",
+        ["Shaders/MartysMods/mmx_hash.fxh"] = "4C1BF89BB3881434AEFFCA4E7AFA03355BF7E461E7438569FDA5AF9C45E8237D",
+        ["Shaders/MartysMods/mmx_input.fxh"] = "4564CD9BA6DD12D4EE24F03291D05AE3477C6E5B21AD64E3A948560C8644DBEF",
+        ["Shaders/MartysMods/mmx_math.fxh"] = "775014FCB7E37A1C60311C817EE3FC517346E19721CD131B3D3F644F755EF034",
+        ["Shaders/MartysMods/mmx_qmc.fxh"] = "58DAC456C2ED37F3F79B58432FC71769B2C8A2CA637671998597CBB2131F362B",
+        ["Shaders/MartysMods/mmx_sfc.fxh"] = "3AC268E3581A5057FDB45D40AE63A9190174DA06E3D3E9C8C50ACC86B4A2C46F",
+        ["Shaders/MartysMods/mmx_texture.fxh"] = "B263D2D9C1C97D642547036CF1A0CD6D80C2230C8709F4582AFF017FB2F73248"
+    };
 
     public static readonly string PatchRoot = Path.Combine(AppContext.BaseDirectory, "Patches", "HSF");
     private static readonly string OriginalAddonRoot = Path.Combine(PatchRoot, "Original");
@@ -749,23 +775,10 @@ public static class HsfService
         IProgress<LaunchPadProgress>? progress = null,
         CancellationToken cancellationToken = default)
     {
-        GameStatus status = GetStatus(game.ExePath, game);
-        if (!status.Installed)
+        InstallResult? precondition = CheckLaunchPadPreconditions(game, out GameStatus status);
+        if (precondition != null)
         {
-            return new InstallResult
-            {
-                Success = false,
-                Error = T("请先安装 HSF，再安装 LaunchPad 光流源。",
-                    "Install HSF first, then install the LaunchPad optical-flow source.")
-            };
-        }
-        if (status.LaunchPadInstalled)
-        {
-            return new InstallResult
-            {
-                Success = true,
-                Message = T("LaunchPad 光流源已经安装。", "The LaunchPad optical-flow source is already installed.")
-            };
+            return precondition;
         }
 
         string tempRoot = Path.Combine(Path.GetTempPath(), "DFGE-LaunchPad-" + Guid.NewGuid().ToString("N"));
@@ -818,98 +831,21 @@ public static class HsfService
 
             string staging = Path.Combine(tempRoot, "stage");
             Directory.CreateDirectory(staging);
-            using (ZipArchive archive = ZipFile.OpenRead(zipPath))
+            string? stageError = StageLaunchPadArchive(zipPath, staging);
+            if (stageError != null)
             {
-                foreach (ZipArchiveEntry entry in archive.Entries)
-                {
-                    if (!TryGetLaunchPadRelativePath(entry.FullName, out string relative)) continue;
-                    string target = Path.Combine(staging, relative.Replace('/', '\\'));
-                    Directory.CreateDirectory(Path.GetDirectoryName(target) ?? staging);
-                    entry.ExtractToFile(target, true);
-                }
+                return Fail(stageError);
             }
-
-            string stagedFx = Path.Combine(staging, "Shaders", "MartysMods_LAUNCHPAD.fx");
-            if (!File.Exists(stagedFx) || !File.Exists(Path.Combine(staging, "Textures", "iMMERSE_bluenoise_opt.png"))
-                || !File.Exists(Path.Combine(staging, "Textures", "iMMERSE_bluenoise_temporal.png")))
+            string? validationError = ValidateLaunchPadStaging(staging);
+            if (validationError != null)
             {
-                return new InstallResult
-                {
-                    Success = false,
-                    Error = T("下载到的 iMMERSE 压缩包缺少 LaunchPad 必要文件，请稍后重试。",
-                        "The downloaded iMMERSE archive is missing required LaunchPad files. Try again later.")
-                };
+                return Fail(validationError);
             }
-
-            Manifest? manifest = ReadManifest(status.BackupPath);
-            if (manifest == null)
-            {
-                return new InstallResult
-                {
-                    Success = false,
-                    Error = T("读取 HSF 安装记录失败，无法记录 LaunchPad 文件。",
-                        "Could not read the HSF install record; LaunchPad files cannot be tracked.")
-                };
-            }
-            manifest.Entries ??= new List<ManifestEntry>();
-            int startIndex = manifest.Entries.Count;
-            string exeDir = Path.GetDirectoryName(game.ExePath) ?? "";
-            string installDir = string.IsNullOrWhiteSpace(status.InstallDir)
-                ? ResolveInstallDir(game, exeDir)
-                : status.InstallDir;
-            string backupFilesDir = Path.Combine(status.BackupPath, "backup");
-
-            try
-            {
-                foreach (string file in Directory.GetFiles(staging, "*", SearchOption.AllDirectories))
-                {
-                    string relative = Path.GetRelativePath(staging, file).Replace('\\', '/');
-                    string target;
-                    if (relative.Equals("LICENSE", StringComparison.OrdinalIgnoreCase))
-                        target = Path.Combine(installDir, "HSF-iMMERSE-LICENSE.txt");
-                    else if (relative.Equals("README.md", StringComparison.OrdinalIgnoreCase))
-                        target = Path.Combine(installDir, "HSF-iMMERSE-README.txt");
-                    else if (relative.StartsWith("Shaders/", StringComparison.OrdinalIgnoreCase))
-                        target = Path.Combine(installDir, "reshade-shaders", "Shaders",
-                            relative.Substring("Shaders/".Length).Replace('/', '\\'));
-                    else if (relative.StartsWith("Textures/", StringComparison.OrdinalIgnoreCase))
-                        target = Path.Combine(installDir, "reshade-shaders", "Textures",
-                            relative.Substring("Textures/".Length).Replace('/', '\\'));
-                    else
-                        continue;
-
-                    CopyFileWithBackup(file, target, installDir, backupFilesDir, manifest);
-                }
-
-                // HSF 要求 LaunchPad 排在效果链最前面：HSF_Motion 必须读到本帧的
-                // MotionVectorsTex，排在 HSF 后面会让补帧使用上一帧的光流。
-                bool orderApplied = EnsureLaunchPadPresetOrder(installDir, backupFilesDir, manifest);
-
-                SaveManifest(status.BackupPath, manifest);
-
-                return new InstallResult
-                {
-                    Success = true,
-                    Message = orderApplied
-                        ? T("LaunchPad 光流源安装完成，已把 iMMERSE LAUNCHPAD 放到 ReShade 效果链首位。请完全退出游戏后再启动；HSF 里把 MOTION 选为“光流”。",
-                            "LaunchPad installed and moved to the top of the ReShade effect chain. Fully exit and restart the game; set MOTION to FLOW in HSF.")
-                        : T("LaunchPad 光流源安装完成。没有找到 ReShadePreset.ini，请进游戏按 Home 打开 ReShade，把 iMMERSE LAUNCHPAD 拖到效果列表最顶部并启用，再完全退出游戏后启动。",
-                            "LaunchPad installed, but ReShadePreset.ini was not found. In game, press Home, drag iMMERSE LAUNCHPAD to the top of the effect list, enable it, then fully restart the game.")
-                };
-            }
-            catch
-            {
-                RollbackAddedEntries(manifest, startIndex, installDir, status.BackupPath);
-                throw;
-            }
+            return InstallLaunchPadFromStaging(game, status, staging);
         }
         catch (Exception ex)
         {
-            return new InstallResult
-            {
-                Success = false,
-                Error = T("LaunchPad 安装失败：" + ex.Message, "LaunchPad installation failed: " + ex.Message)
-            };
+            return Fail(T("LaunchPad 安装失败：" + ex.Message, "LaunchPad installation failed: " + ex.Message));
         }
         finally
         {
@@ -920,6 +856,328 @@ public static class HsfService
             catch
             {
             }
+        }
+    }
+
+    /// <summary>
+    /// 导入用户自己准备的 iMMERSE LaunchPad 文件：支持官方 ZIP 压缩包，
+    /// 或已解压目录里的 MartysMods_LAUNCHPAD.fx（读取旁边的 MartysMods 与 Textures）。
+    /// 安装前会用 SHA-256 核对全部必需文件，确认是官方版本后才写入游戏目录。
+    /// </summary>
+    public static InstallResult InstallLaunchPadFromFile(GameInfo game, string filePath)
+    {
+        if (string.IsNullOrWhiteSpace(filePath) || !File.Exists(filePath))
+        {
+            return Fail(T("找不到所选文件，请重新选择。", "The selected file could not be found. Choose it again."));
+        }
+
+        InstallResult? precondition = CheckLaunchPadPreconditions(game, out GameStatus status);
+        if (precondition != null)
+        {
+            return precondition;
+        }
+
+        string tempRoot = Path.Combine(Path.GetTempPath(), "DFGE-LaunchPad-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            string staging = Path.Combine(tempRoot, "stage");
+            Directory.CreateDirectory(staging);
+            string? stageError = StageLaunchPadLocalFile(filePath, staging);
+            if (stageError != null)
+            {
+                return Fail(T("本地文件校验失败：", "Local file validation failed: ") + stageError);
+            }
+            string? validationError = ValidateLaunchPadStaging(staging);
+            if (validationError != null)
+            {
+                return Fail(T("本地文件校验失败：", "Local file validation failed: ") + validationError);
+            }
+            return InstallLaunchPadFromStaging(game, status, staging);
+        }
+        catch (Exception ex)
+        {
+            return Fail(T("LaunchPad 安装失败：" + ex.Message, "LaunchPad installation failed: " + ex.Message));
+        }
+        finally
+        {
+            try
+            {
+                if (Directory.Exists(tempRoot)) Directory.Delete(tempRoot, true);
+            }
+            catch
+            {
+            }
+        }
+    }
+
+    private static InstallResult? CheckLaunchPadPreconditions(GameInfo game, out GameStatus status)
+    {
+        status = GetStatus(game.ExePath, game);
+        if (!status.Installed)
+        {
+            return Fail(T("请先安装 HSF，再安装 LaunchPad 光流源。",
+                "Install HSF first, then install the LaunchPad optical-flow source."));
+        }
+        if (status.LaunchPadInstalled)
+        {
+            return new InstallResult
+            {
+                Success = true,
+                Message = T("LaunchPad 光流源已经安装。", "The LaunchPad optical-flow source is already installed.")
+            };
+        }
+        return null;
+    }
+
+    private static InstallResult Fail(string error)
+    {
+        return new InstallResult { Success = false, Error = error };
+    }
+
+    private static string? StageLaunchPadLocalFile(string filePath, string staging)
+    {
+        string ext = Path.GetExtension(filePath).ToLowerInvariant();
+        if (ext.Equals(".zip", StringComparison.OrdinalIgnoreCase) || HasZipHeader(filePath))
+        {
+            return StageLaunchPadArchive(filePath, staging);
+        }
+        if (ext.Equals(".fx", StringComparison.OrdinalIgnoreCase))
+        {
+            return StageLaunchPadFxFile(filePath, staging);
+        }
+        return T("仅支持 iMMERSE 的 ZIP 压缩包（例如 iMMERSE-main.zip）或 MartysMods_LAUNCHPAD.fx。",
+            "Only an iMMERSE ZIP archive (such as iMMERSE-main.zip) or MartysMods_LAUNCHPAD.fx is supported.");
+    }
+
+    private static bool HasZipHeader(string filePath)
+    {
+        try
+        {
+            using FileStream fs = File.OpenRead(filePath);
+            Span<byte> header = stackalloc byte[4];
+            int read = fs.Read(header);
+            return read == 4 && header[0] == 0x50 && header[1] == 0x4B
+                && ((header[2] == 0x03 && header[3] == 0x04)
+                    || (header[2] == 0x05 && header[3] == 0x06)
+                    || (header[2] == 0x07 && header[3] == 0x08));
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    private static string? StageLaunchPadArchive(string zipPath, string staging)
+    {
+        try
+        {
+            using ZipArchive archive = ZipFile.OpenRead(zipPath);
+            foreach (ZipArchiveEntry entry in archive.Entries)
+            {
+                if (!TryGetLaunchPadRelativePath(entry.FullName, out string relative))
+                {
+                    continue;
+                }
+
+                string? canonical = LaunchPadOfficialHashes.Keys.FirstOrDefault(key =>
+                    key.Equals(relative, StringComparison.OrdinalIgnoreCase));
+                if (canonical == null && !IsLaunchPadDocPath(relative))
+                {
+                    continue;
+                }
+
+                if (entry.Length < 0 || entry.Length > MaxLaunchPadFileBytes)
+                {
+                    return T($"压缩包中的 {Path.GetFileName(relative)} 大小异常，已停止校验。",
+                        $"The size of {Path.GetFileName(relative)} in the archive is unexpected; validation stopped.");
+                }
+
+                string safeRelative = canonical ?? relative;
+                string target = Path.Combine(staging, safeRelative.Replace('/', '\\'));
+                Directory.CreateDirectory(Path.GetDirectoryName(target) ?? staging);
+                entry.ExtractToFile(target, true);
+            }
+            return null;
+        }
+        catch (InvalidDataException)
+        {
+            return T("无法读取 iMMERSE 压缩包，文件可能已损坏或不是有效的 ZIP 格式。",
+                "The iMMERSE archive could not be read; it may be corrupted or not a valid ZIP file.");
+        }
+    }
+
+    private static string? StageLaunchPadFxFile(string filePath, string staging)
+    {
+        string fileName = Path.GetFileName(filePath);
+        if (!fileName.Equals(LaunchPadFxFileName, StringComparison.OrdinalIgnoreCase))
+        {
+            return T("请选择 MartysMods_LAUNCHPAD.fx，或完整的 iMMERSE ZIP 压缩包。",
+                "Choose MartysMods_LAUNCHPAD.fx or the complete iMMERSE ZIP archive.");
+        }
+
+        string shaderDir = Path.GetDirectoryName(Path.GetFullPath(filePath)) ?? "";
+        string shaderParent = Directory.GetParent(shaderDir)?.FullName ?? shaderDir;
+        string libraryParent = Directory.GetParent(shaderParent)?.FullName ?? shaderParent;
+
+        string? helperDir = FirstLaunchPadDir(new[]
+        {
+            Path.Combine(shaderDir, "MartysMods"),
+            Path.Combine(shaderDir, "iMMERSE", "MartysMods"),
+            shaderDir,
+            Path.Combine(shaderDir, "iMMERSE")
+        }, "mmx_bxdf.fxh");
+
+        string? textureDir = FirstLaunchPadDir(new[]
+        {
+            Path.Combine(shaderParent, "Textures"),
+            Path.Combine(shaderParent, "Textures", "iMMERSE"),
+            Path.Combine(shaderDir, "Textures"),
+            Path.Combine(shaderDir, "Textures", "iMMERSE"),
+            Path.Combine(libraryParent, "Textures"),
+            Path.Combine(libraryParent, "Textures", "iMMERSE")
+        }, "iMMERSE_bluenoise_opt.png");
+
+        foreach (string key in LaunchPadOfficialHashes.Keys)
+        {
+            string source;
+            if (key.Equals("Shaders/MartysMods_LAUNCHPAD.fx", StringComparison.OrdinalIgnoreCase))
+            {
+                source = filePath;
+            }
+            else if (key.StartsWith("Shaders/MartysMods/", StringComparison.OrdinalIgnoreCase))
+            {
+                if (helperDir == null) continue;
+                source = Path.Combine(helperDir, Path.GetFileName(key));
+            }
+            else if (key.StartsWith("Textures/", StringComparison.OrdinalIgnoreCase))
+            {
+                if (textureDir == null) continue;
+                source = Path.Combine(textureDir, Path.GetFileName(key));
+            }
+            else
+            {
+                continue;
+            }
+
+            if (!File.Exists(source)) continue;
+            FileInfo info = new FileInfo(source);
+            if (info.Length > MaxLaunchPadFileBytes)
+            {
+                return T($"{info.Name} 大小异常，已停止校验。", $"{info.Name} has an unexpected size; validation stopped.");
+            }
+            string target = Path.Combine(staging, key.Replace('/', '\\'));
+            Directory.CreateDirectory(Path.GetDirectoryName(target) ?? staging);
+            File.Copy(source, target, true);
+        }
+
+        return null;
+    }
+
+    private static string? FirstLaunchPadDir(IEnumerable<string> candidates, string probeFile)
+    {
+        List<string> dirs = candidates
+            .Where(Directory.Exists)
+            .Select(Path.GetFullPath)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        string? withProbe = dirs.FirstOrDefault(dir => File.Exists(Path.Combine(dir, probeFile)));
+        return withProbe ?? dirs.FirstOrDefault();
+    }
+
+    private static bool IsLaunchPadDocPath(string relative)
+    {
+        return relative.Equals("LICENSE", StringComparison.OrdinalIgnoreCase)
+            || relative.Equals("README.md", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static string? ValidateLaunchPadStaging(string staging)
+    {
+        foreach (KeyValuePair<string, string> pair in LaunchPadOfficialHashes)
+        {
+            string target = Path.Combine(staging, pair.Key.Replace('/', '\\'));
+            if (!File.Exists(target))
+            {
+                return T($"缺少必需文件 {Path.GetFileName(pair.Key)}，请选择完整的 iMMERSE 官方压缩包（选择 .fx 时需保留同级的 MartysMods 与 Textures 文件夹）。",
+                    $"Required file {Path.GetFileName(pair.Key)} is missing; choose the complete official iMMERSE archive (if selecting .fx, keep its sibling MartysMods and Textures folders).");
+            }
+            string actual;
+            try
+            {
+                using FileStream fs = File.OpenRead(target);
+                actual = Convert.ToHexString(SHA256.HashData(fs));
+            }
+            catch (Exception ex)
+            {
+                return T($"无法读取 {Path.GetFileName(target)}：{ex.Message}",
+                    $"Could not read {Path.GetFileName(target)}: {ex.Message}");
+            }
+            if (!actual.Equals(pair.Value, StringComparison.OrdinalIgnoreCase))
+            {
+                return T($"文件 {Path.GetFileName(target)} 的 SHA-256 与官方版本不一致，可能不是官方 LaunchPad 文件或版本不匹配。",
+                    $"The SHA-256 of {Path.GetFileName(target)} does not match the official version; it may not be an official LaunchPad file or may be a different version.");
+            }
+        }
+        return null;
+    }
+
+    private static InstallResult InstallLaunchPadFromStaging(GameInfo game, GameStatus status, string staging)
+    {
+        Manifest? manifest = ReadManifest(status.BackupPath);
+        if (manifest == null)
+        {
+            return Fail(T("读取 HSF 安装记录失败，无法记录 LaunchPad 文件。",
+                "Could not read the HSF install record; LaunchPad files cannot be tracked."));
+        }
+        manifest.Entries ??= new List<ManifestEntry>();
+        int startIndex = manifest.Entries.Count;
+        string exeDir = Path.GetDirectoryName(game.ExePath) ?? "";
+        string installDir = string.IsNullOrWhiteSpace(status.InstallDir)
+            ? ResolveInstallDir(game, exeDir)
+            : status.InstallDir;
+        string backupFilesDir = Path.Combine(status.BackupPath, "backup");
+
+        try
+        {
+            foreach (string file in Directory.GetFiles(staging, "*", SearchOption.AllDirectories))
+            {
+                string relative = Path.GetRelativePath(staging, file).Replace('\\', '/');
+                string target;
+                if (relative.Equals("LICENSE", StringComparison.OrdinalIgnoreCase))
+                    target = Path.Combine(installDir, "HSF-iMMERSE-LICENSE.txt");
+                else if (relative.Equals("README.md", StringComparison.OrdinalIgnoreCase))
+                    target = Path.Combine(installDir, "HSF-iMMERSE-README.txt");
+                else if (relative.StartsWith("Shaders/", StringComparison.OrdinalIgnoreCase))
+                    target = Path.Combine(installDir, "reshade-shaders", "Shaders",
+                        relative.Substring("Shaders/".Length).Replace('/', '\\'));
+                else if (relative.StartsWith("Textures/", StringComparison.OrdinalIgnoreCase))
+                    target = Path.Combine(installDir, "reshade-shaders", "Textures",
+                        relative.Substring("Textures/".Length).Replace('/', '\\'));
+                else
+                    continue;
+
+                CopyFileWithBackup(file, target, installDir, backupFilesDir, manifest);
+            }
+
+            // HSF 要求 LaunchPad 排在效果链最前面：HSF_Motion 必须读到本帧的
+            // MotionVectorsTex，排在 HSF 后面会让补帧使用上一帧的光流。
+            bool orderApplied = EnsureLaunchPadPresetOrder(installDir, backupFilesDir, manifest);
+
+            SaveManifest(status.BackupPath, manifest);
+
+            return new InstallResult
+            {
+                Success = true,
+                Message = orderApplied
+                    ? T("LaunchPad 光流源安装完成，已把 iMMERSE LAUNCHPAD 放到 ReShade 效果链首位。请完全退出游戏后再启动；HSF 里把 MOTION 选为“光流”。",
+                        "LaunchPad installed and moved to the top of the ReShade effect chain. Fully exit and restart the game; set MOTION to FLOW in HSF.")
+                    : T("LaunchPad 光流源安装完成。没有找到 ReShadePreset.ini，请进游戏按 Home 打开 ReShade，把 iMMERSE LAUNCHPAD 拖到效果列表最顶部并启用，再完全退出游戏后启动。",
+                        "LaunchPad installed, but ReShadePreset.ini was not found. In game, press Home, drag iMMERSE LAUNCHPAD to the top of the effect list, enable it, then fully restart the game.")
+            };
+        }
+        catch (Exception ex)
+        {
+            RollbackAddedEntries(manifest, startIndex, installDir, status.BackupPath);
+            return Fail(T("LaunchPad 安装失败：" + ex.Message, "LaunchPad installation failed: " + ex.Message));
         }
     }
 

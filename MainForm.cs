@@ -5163,6 +5163,57 @@ public class MainForm : Form
             return;
         }
 
+        string? method = await ShowChoiceAsync(
+            Lang("安装 LaunchPad 光流源", "Install LaunchPad optical-flow source"),
+            Lang("请选择安装方式：在线下载会从 iMMERSE 官方 GitHub 获取文件；导入本地文件支持已下载的 iMMERSE ZIP 压缩包或 MartysMods_LAUNCHPAD.fx（选 .fx 时需保留同级的 MartysMods 与 Textures 文件夹），并用 SHA-256 校验全部必需文件，确认是官方版本后自动安装。",
+                "Choose how to install: Download fetches the files from the official iMMERSE GitHub; Import local file accepts a downloaded iMMERSE ZIP archive or MartysMods_LAUNCHPAD.fx (with its sibling MartysMods and Textures folders), verifies every required file with SHA-256, then installs automatically."),
+            new List<(string, string, string)>
+            {
+                ("download",
+                    Lang("在线下载", "Download online"),
+                    Lang("从 iMMERSE 官方 GitHub 下载（现有方式）", "Fetch from the official iMMERSE GitHub (existing method)")),
+                ("import",
+                    Lang("导入本地文件", "Import local file"),
+                    Lang("选择本地 ZIP 压缩包或 LaunchPad 文件，校验通过后自动安装", "Choose a local ZIP archive or LaunchPad file; install automatically after validation"))
+            });
+        if (method == null)
+        {
+            await RefreshHsfAsync();
+            return;
+        }
+
+        if (method.Equals("import", StringComparison.OrdinalIgnoreCase))
+        {
+            string? localFile = PickHsfLaunchPadFile();
+            if (string.IsNullOrWhiteSpace(localFile))
+            {
+                await RefreshHsfAsync();
+                return;
+            }
+
+            PostStatus(Lang("正在校验本地 LaunchPad 文件并安装…", "Validating the local LaunchPad file and installing…"));
+            HsfService.InstallResult importResult = await Task.Run(() => HsfService.InstallLaunchPadFromFile(game, localFile));
+            if (importResult.Success)
+            {
+                PostStatus(importResult.Message);
+            }
+            else
+            {
+                PostJson(new { type = "hsfError", message = importResult.Error, exe = game.ExePath });
+                PostStatus(importResult.Error);
+            }
+            await RefreshHsfAsync();
+            return;
+        }
+
+        if (_hsfLaunchPadJobs.ContainsKey(jobId))
+        {
+            PostJson(new { type = "navigate", page = "download" });
+            PostStatus(Lang("LaunchPad 正在下载，请到下载页面查看进度。",
+                "LaunchPad is already downloading. Check the Downloads page for progress."));
+            return;
+        }
+
         LaunchPadDownloadJob job = new LaunchPadDownloadJob
         {
             Id = jobId,
@@ -5232,6 +5283,29 @@ public class MainForm : Form
         }
         _hsfLaunchPadJobs.Remove(jobId);
         await RefreshHsfAsync();
+    }
+
+    private string? PickHsfLaunchPadFile()
+    {
+        try
+        {
+            string downloads = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads");
+            using OpenFileDialog dialog = new OpenFileDialog
+            {
+                Title = Lang("选择 iMMERSE LaunchPad 文件", "Select iMMERSE LaunchPad file"),
+                Filter = Lang(
+                    "iMMERSE LaunchPad 文件|*.zip;*.fx|iMMERSE 压缩包|*.zip|LaunchPad 效果文件|*.fx|所有文件|*.*",
+                    "iMMERSE LaunchPad files|*.zip;*.fx|iMMERSE archives|*.zip|LaunchPad effect files|*.fx|All files|*.*"),
+                CheckFileExists = true,
+                Multiselect = false,
+                InitialDirectory = Directory.Exists(downloads) ? downloads : ""
+            };
+            return dialog.ShowDialog(this) == DialogResult.OK ? dialog.FileName : null;
+        }
+        catch
+        {
+            return null;
+        }
     }
 
     private void PostLaunchPadDownloadState(
