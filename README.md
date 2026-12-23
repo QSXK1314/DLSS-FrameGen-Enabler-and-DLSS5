@@ -4,22 +4,27 @@
 
 ## 下载 / Download
 
-测试版和稳定版都改成**完整包**，解压即用，不需要先装基线包。两个通道的文件各自独立，不要互相覆盖。
+测试版 V1.80 为**基于 V1.77.1 完整包的增量更新包**，需要先安装 V1.77.1 完整包再覆盖；稳定版仍为完整包，解压即用。两个通道的文件各自独立，不要互相覆盖。
 
 | 通道 / Channel | 版本 | 安装包 | 大小 | 下载 |
 | --- | --- | --- | --- | --- |
-| 测试版 / Beta | V1.77.7 | `DFGE-V1.77.7.Beta.zip` | 待测 | 待发布 |
+| 测试版 / Beta | V1.80 | `DFGE-V1.80[Beta]-增量包-基于V1.77.1.zip` | 90.61 MB（基于 V1.77.1 增量） | 待发布 |
 | 稳定版 / Stable | V1.57 | `DFGE-V1.57.zip` | 1.97 GB | [下载](https://github.com/QSXK1314/DLSS-FrameGen-Enabler-and-DLSS5/releases/download/V1.57/DFGE-V1.57.zip) |
 
 - 官网 / Website：https://qsxk1314.github.io/DLSS-FrameGen-Enabler-and-DLSS5/
 - 全部版本 / All releases：https://github.com/QSXK1314/DLSS-FrameGen-Enabler-and-DLSS5/releases
-- 校验值 / Checksum：`DFGE-V1.77.7.Beta.zip` 发布后更新
+- 校验值 / Checksum：`DFGE-V1.80[Beta]-增量包-基于V1.77.1.zip` SHA-256 `641E3888EB610185772E1E1869F7CE2EF0E63760579680F3DD5AC51A470524CD`
 
-- 当前测试版 / Current beta version：**V1.77.7.0**
-- 更新内容版本 / Changelog version：**V1.77.7（V1.77.6、V1.77.5、V1.77.4、V1.77.3、V1.77.2、V1.77.1、V1.77、V1.76、V1.75、V1.65 更新内容 + V1.63.2 历史）**
+- 当前测试版 / Current beta version：**V1.80.0.0**
+- 更新内容版本 / Changelog version：**V1.80（V1.77.7、V1.77.6、V1.77.5、V1.77.4、V1.77.3、V1.77.2、V1.77.1、V1.77、V1.76、V1.75、V1.65 更新内容 + V1.63.2 历史）**
 - 测试版源码分支 / Beta source branch：`beta`
 - 稳定版源码分支 / Stable source branch：`master`
 - 当前为测试版，功能和界面仍可能调整。
+
+## V1.80 更新内容 / V1.80 Changelog
+
+1. **版本号提升到 V1.80.0.0，整合 V1.77.1 基线以来的全部测试更新**
+   包含 HSF 0.13（简体中文与官方英文 addon）、MFG-Unlocker 1.8.1（官方部署结构）、多帧生成按钮全游戏开放、封面原生支持绿色标签（多帧生成 / DLSS）、无原生多帧生成游戏仅提供 MFG 方案，以及 Smooth Motion 冲突自动处理与 MFG 还原残留修复。同时提供基于 V1.77.1 完整包的增量更新包 `DFGE-V1.80[Beta]-增量包-基于V1.77.1.zip`。
 
 ## V1.77.7 更新内容 / V1.77.7 Changelog
 

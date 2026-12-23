@@ -2560,7 +2560,7 @@ public class MainForm : Form
             string apiBase = GetGithubReleasesApi(githubUrl);
             using HttpClient client = new HttpClient();
             client.Timeout = TimeSpan.FromSeconds(30);
-            client.DefaultRequestHeaders.UserAgent.ParseAdd("DLSSFrameGenEnabler-WebUI/1.77.7");
+            client.DefaultRequestHeaders.UserAgent.ParseAdd("DLSSFrameGenEnabler-WebUI/1.80");
 
             string releasesJson = await client.GetStringAsync(apiBase + "?per_page=20");
             using JsonDocument doc = JsonDocument.Parse(releasesJson);
@@ -2613,7 +2613,7 @@ public class MainForm : Form
             {
                 using HttpClient latestClient = new HttpClient();
                 latestClient.Timeout = TimeSpan.FromSeconds(30);
-                latestClient.DefaultRequestHeaders.UserAgent.ParseAdd("DLSSFrameGenEnabler-WebUI/1.77.7");
+                latestClient.DefaultRequestHeaders.UserAgent.ParseAdd("DLSSFrameGenEnabler-WebUI/1.80");
                 using JsonDocument latestDoc = JsonDocument.Parse(
                     await latestClient.GetStringAsync(apiBase + "/latest"));
                 release = latestDoc.RootElement.Clone();
@@ -2978,7 +2978,7 @@ public class MainForm : Form
             }
             using HttpClient client = new HttpClient();
             client.Timeout = TimeSpan.FromMinutes(120);
-            client.DefaultRequestHeaders.UserAgent.ParseAdd("DLSSFrameGenEnabler-WebUI/1.77.7");
+            client.DefaultRequestHeaders.UserAgent.ParseAdd("DLSSFrameGenEnabler-WebUI/1.80");
 
             using HttpRequestMessage request = new HttpRequestMessage(HttpMethod.Get, job.DownloadUrl);
             if (job.DownloadedBytes > 0)

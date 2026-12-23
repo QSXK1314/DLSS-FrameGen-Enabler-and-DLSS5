@@ -4,7 +4,7 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>多帧生成+DLSS5开启工具</title>
-<link rel="stylesheet" href="app.css?v=1.77.7.0" />
+<link rel="stylesheet" href="app.css?v=1.80.0.0" />
 </head>
 <body>
 <div id="app">
@@ -14,7 +14,7 @@
       <img class="tb-logo" src="app-icon.png" alt="" draggable="false" />
       <div class="tb-text">
         <div class="tb-brand" data-i18n="app.brand">多帧生成+DLSS5开启工具</div>
-        <div class="tb-sub" data-i18n="app.sub">V1.77.7-Beta</div>
+        <div class="tb-sub" data-i18n="app.sub">V1.80-Beta</div>
       </div>
     </div>
     <div class="tb-right">
@@ -169,6 +169,13 @@
       </div>
 
       <div id="pageUpdate" class="page-pane hidden">
+        <div class="doc-card">
+          <div class="doc-h" data-i18n="update.v180Title">V1.80 更新内容</div>
+          <div class="doc-li" data-i18n="update.v180a1">· 测试版版本号提升到 V1.80.0.0，整合自 V1.77.1 基线以来的全部更新：HSF 0.13（简体中文 / 官方英文）、MFG-Unlocker 1.8.1，以及完整的 MFG / DLSS5 流程更新。</div>
+          <div class="doc-li" data-i18n="update.v180a2">· 「多帧生成」按钮开放全部游戏，封面左上角显示原生支持绿色标签（原生多帧生成显示「多帧生成」，仅原生 DLSS 显示「DLSS」）；没有原生多帧生成的游戏只提供 MFG 方案，并严格遵循 MFGUnlocker 1.8.1 官方包结构安装。</div>
+          <div class="doc-li" data-i18n="update.v180a3">· 修复 NVIDIA App 开启 Smooth Motion 时 MFG 崩溃：安装前自动检测并提示关闭后继续，已开启 MFG 时禁止再开 Smooth Motion。还原新增占用文件重试清理，完整删除新增补丁文件及 RTXMFG-Streamline / MFG-Unlocker 目录，有残留或无备份时明确提示失败。</div>
+          <div class="doc-li" data-i18n="update.v180a4">· 本 V1.80 测试版同时作为「基于 V1.77.1 的增量更新包」目标版本。</div>
+        </div>
         <div class="doc-card">
           <div class="doc-h" data-i18n="update.v1777Title">V1.77.7 更新内容</div>
           <div class="doc-li" data-i18n="update.v1777a1">· 修复 NVIDIA App 开启“平滑运动（Smooth Motion）”时 MFG 进游戏崩溃：安装 MFG 前会自动检查该游戏的 Smooth Motion 状态，已开启时提示“关闭并继续”；同时禁止在已开启 MFG 多帧生成游戏上再次开启 Smooth Motion。</div>
@@ -930,7 +937,7 @@
         <div class="doc-card about-card">
           <div class="about-logo"><img src="app-icon-256.png" alt="DLSS Toolbox" draggable="false" /></div>
           <div class="about-name" data-i18n="about.name">多帧生成 + DLSS5 开启工具</div>
-          <div class="about-ver" id="aboutVer">版本：V1.77.7.0</div>
+          <div class="about-ver" id="aboutVer">版本：V1.80.0.0</div>
           <div class="about-line" data-i18n="about.devlang">开发语言：C# + WebView2 + 自绘 HTML</div>
           <div class="about-line" data-i18n="about.openSource">本软件已免费开源，欢迎 Star 和 Fork！</div>
         </div>
@@ -1129,7 +1136,7 @@
 
   <div id="toast" class="toast"></div>
 </div>
-<script src="app.js?v=1.77.7.0"></script>
+<script src="app.js?v=1.80.0.0"></script>
 </body>
 </html>
 

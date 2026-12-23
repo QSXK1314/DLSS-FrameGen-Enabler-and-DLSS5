@@ -49,7 +49,7 @@
     smoothTab: 'official',
     hsf: null,
     downloads: {},
-    version: '1.77.7',
+    version: '1.80',
     isBeta: false,
     bigView: true
   };
@@ -63,7 +63,7 @@
 
   var EN = {
     'app.brand': 'Frame Gen + DLSS5 Enabler',
-    'app.sub': 'V1.77.7-Beta',
+    'app.sub': 'V1.80-Beta',
     'app.brandSub': 'Frame Gen + DLSS5',
     'nav.home': 'Home',
     'nav.usage': 'Usage Guide',
@@ -263,6 +263,11 @@
     'hsf.languageChinese': '简体中文（汉化版）',
     'hsf.languageEnglish': 'English (original HSF)',
     'hsf.languageTip': 'Changing this only affects new installs. For a game that already has HSF, click “Switch to English” or “Switch to Chinese” on its card; the app restores the old install first, then installs the target language.',
+    'update.v180Title': 'V1.80 Update Notes',
+    'update.v180a1': '· Beta version bumped to V1.80.0.0, consolidating all updates since the V1.77.1 baseline: HSF 0.13 (Chinese / English), MFG-Unlocker 1.8.1, and the full MFG / DLSS5 workflow updates.',
+    'update.v180a2': '· Frame generation is now unlocked for every game, with native support badges on covers (MFG for native multi-frame generation, DLSS for native DLSS only); games without native frame generation use only the MFG scheme, which follows the official MFGUnlocker 1.8.1 layout.',
+    'update.v180a3': '· Fixed MFG crashing when NVIDIA App Smooth Motion is enabled: installing MFG detects Smooth Motion, offers to disable it and continue, and blocks enabling Smooth Motion while MFG is active. Restore now retries locked files, removes all newly added patch files and RTXMFG-Streamline / MFG-Unlocker folders, and reports failure instead of claiming success when files remain or no backup exists.',
+    'update.v180a4': '· This V1.80 beta also serves as the target of the incremental update package based on V1.77.1.',
     'update.v1777Title': 'V1.77.7 Update Notes',
     'update.v1777a1': '· Fixed MFG crashing on launch when NVIDIA App Smooth Motion is enabled for the game: before installing MFG, the app now checks that game\'s Smooth Motion state, offers to turn it off and continue, and blocks enabling Smooth Motion while MFG frame generation is active.',
     'update.v1777a2': '· Verified on Nomad Drive: after disabling Smooth Motion for the game, MFG loads without NvPresent64.dll and the game reaches the main menu and runs normally.',
@@ -3207,7 +3212,7 @@
         delete state.downloads[d.id || 'release'];
         renderDownload();
       } else if (d.type === 'appinfo') {
-        state.version = d.version || '1.77.7';
+        state.version = d.version || '1.80';
         state.isBeta = !!d.isBeta;
         state.installPath = d.installPath || '';
         document.getElementById('setDataPath').textContent = d.dataPath || '—';
