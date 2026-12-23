@@ -1075,7 +1075,7 @@ public class MainForm : Form
             }
             else
             {
-                PostStatus("还原失败，可能没有找到备份记录");
+                PostStatus("还原失败：没有找到备份记录，或有补丁文件被占用。请先完全关闭游戏（包括 UnityCrashHandler64 等残留进程）后再点一次还原");
             }
             return;
         }
@@ -1189,6 +1189,52 @@ public class MainForm : Form
             }
         }
 
+        bool smoothMotionDisabled = false;
+        try
+        {
+            SmoothMotionNvapi.ProbeResult smProbe = await Task.Run(() => SmoothMotionNvapi.Probe());
+            if (smProbe.Available && smProbe.SmoothMotionSupported)
+            {
+                List<SmoothMotionNvapi.GameState> smStates = await Task.Run(() =>
+                    SmoothMotionNvapi.ReadGames(new[]
+                    {
+                        new SmoothMotionNvapi.GameRef { Exe = game.ExePath, Name = game.Name }
+                    }));
+                SmoothMotionNvapi.GameState? smState = smStates.FirstOrDefault();
+                if (smState != null && smState.Enabled)
+                {
+                    string? smChoice = await ShowChoiceAsync(
+                        Lang("检测到 Smooth Motion 冲突", "Smooth Motion conflict detected"),
+                        Lang(
+                            "NVIDIA App 的“平滑运动 (Smooth Motion)”已对《" + game.Name + "》开启。Smooth Motion 与 MFG 多帧生成同时开启会在启动游戏时崩溃。\n\n是否关闭该游戏的 Smooth Motion 并继续安装 MFG？",
+                            "NVIDIA App Smooth Motion is enabled for \"" + game.Name + "\". Running Smooth Motion together with MFG frame generation crashes the game on launch.\n\nTurn off Smooth Motion for this game and continue installing MFG?"),
+                        new List<(string, string, string)>
+                        {
+                            ("disable", Lang("关闭并继续", "Disable and continue"), Lang("自动关闭该游戏的 Smooth Motion", "Disable Smooth Motion for this game")),
+                            ("no", Lang("取消安装", "Cancel"), Lang("保留 Smooth Motion，不安装 MFG", "Keep Smooth Motion, do not install MFG"))
+                        });
+                    if (smChoice != "disable")
+                    {
+                        return;
+                    }
+
+                    ShowProgress(Lang("正在关闭 Smooth Motion…", "Disabling Smooth Motion…"));
+                    SmoothMotionNvapi.ApplyResult smResult = await Task.Run(() =>
+                        SmoothMotionNvapi.Apply(game.ExePath, game.Name, false, smState.ApiMask));
+                    HideProgress();
+                    if (!smResult.Success)
+                    {
+                        PostStatus("关闭 Smooth Motion 失败，请先完全退出游戏，或在 NVIDIA App 中手动关闭平滑运动后重试");
+                        return;
+                    }
+                    smoothMotionDisabled = true;
+                }
+            }
+        }
+        catch
+        {
+        }
+
         ShowProgress(Lang("正在安装 MFG 多帧生成…", "Installing MFG frame generation…"));
         bool ok = await Task.Run(() => FilePatcher.InstallAdvancedFrameGen(game));
         HideProgress();
@@ -1198,7 +1244,7 @@ public class MainForm : Form
             SaveGames();
             PushGames();
             PostSettings();
-            PostStatus("MFG 多帧生成安装完成");
+            PostStatus(smoothMotionDisabled ? "已关闭 Smooth Motion 并安装 MFG 多帧生成" : "MFG 多帧生成安装完成");
         }
         else
         {
@@ -1380,11 +1426,12 @@ public class MainForm : Form
         }
 
         ShowProgress(Lang("正在还原…", "Restoring…"));
+        bool frameRestoreOk = true;
         await Task.Run(() =>
         {
             if (game.FrameGenEnabled)
             {
-                try { FilePatcher.RestoreFrameGen(game); } catch { }
+                try { frameRestoreOk = FilePatcher.RestoreFrameGen(game); } catch { frameRestoreOk = false; }
             }
             if (game.Dlss5Enabled || game.Dx9Dlss5Enabled)
             {
@@ -1407,7 +1454,14 @@ public class MainForm : Form
         SaveGames();
         PushGames();
         PostSettings();
-        PostStatus("已还原，状态已重新检测");
+        if (!frameRestoreOk)
+        {
+            PostStatus("还原未完成：没有找到备份记录，或部分补丁文件被游戏进程占用。请完全关闭游戏（包括 UnityCrashHandler64）后再点一次还原");
+        }
+        else
+        {
+            PostStatus("已还原，状态已重新检测");
+        }
     }
 
     // ---------------- 运行中游戏检测 ----------------
@@ -2506,7 +2560,7 @@ public class MainForm : Form
             string apiBase = GetGithubReleasesApi(githubUrl);
             using HttpClient client = new HttpClient();
             client.Timeout = TimeSpan.FromSeconds(30);
-            client.DefaultRequestHeaders.UserAgent.ParseAdd("DLSSFrameGenEnabler-WebUI/1.77.6");
+            client.DefaultRequestHeaders.UserAgent.ParseAdd("DLSSFrameGenEnabler-WebUI/1.77.7");
 
             string releasesJson = await client.GetStringAsync(apiBase + "?per_page=20");
             using JsonDocument doc = JsonDocument.Parse(releasesJson);
@@ -2559,7 +2613,7 @@ public class MainForm : Form
             {
                 using HttpClient latestClient = new HttpClient();
                 latestClient.Timeout = TimeSpan.FromSeconds(30);
-                latestClient.DefaultRequestHeaders.UserAgent.ParseAdd("DLSSFrameGenEnabler-WebUI/1.77.6");
+                latestClient.DefaultRequestHeaders.UserAgent.ParseAdd("DLSSFrameGenEnabler-WebUI/1.77.7");
                 using JsonDocument latestDoc = JsonDocument.Parse(
                     await latestClient.GetStringAsync(apiBase + "/latest"));
                 release = latestDoc.RootElement.Clone();
@@ -2924,7 +2978,7 @@ public class MainForm : Form
             }
             using HttpClient client = new HttpClient();
             client.Timeout = TimeSpan.FromMinutes(120);
-            client.DefaultRequestHeaders.UserAgent.ParseAdd("DLSSFrameGenEnabler-WebUI/1.77.6");
+            client.DefaultRequestHeaders.UserAgent.ParseAdd("DLSSFrameGenEnabler-WebUI/1.77.7");
 
             using HttpRequestMessage request = new HttpRequestMessage(HttpMethod.Get, job.DownloadUrl);
             if (job.DownloadedBytes > 0)
@@ -4572,6 +4626,19 @@ public class MainForm : Form
             PostStatus(Lang("找不到这个游戏，请刷新列表后重试", "Game not found, refresh the list and try again"));
             return;
         }
+        if (enabled && game.FrameGenEnabled && game.FrameGenMode == "高级模式")
+        {
+            PostJson(new
+            {
+                type = "smoothError",
+                message = Lang(
+                    "该游戏已开启 MFG 多帧生成。NVIDIA Smooth Motion 与 MFG 同时运行会冲突并导致游戏启动崩溃，请先还原多帧生成，或在安装 MFG 时选择关闭 Smooth Motion。",
+                    "MFG frame generation is active for this game. NVIDIA Smooth Motion conflicts with it and crashes the game on launch. Restore MFG first, or choose to disable Smooth Motion when installing MFG."),
+                exe = game.ExePath
+            });
+            PostStatus("该游戏已开启 MFG 多帧生成，不能同时开启 Smooth Motion");
+            return;
+        }
 
         _smoothBusy = true;
         SmoothMotionNvapi.ApplyResult result;
@@ -5443,6 +5510,11 @@ public class MainForm : Form
         ["经典多帧生成安装完成"] = "Classic frame generation installed.",
         ["安装失败，请检查游戏目录权限"] = "Installation failed, check folder permissions.",
         ["MFG 多帧生成安装完成"] = "MFG frame generation installed.",
+        ["已关闭 Smooth Motion 并安装 MFG 多帧生成"] = "Smooth Motion disabled and MFG frame generation installed.",
+        ["关闭 Smooth Motion 失败，请先完全退出游戏，或在 NVIDIA App 中手动关闭平滑运动后重试"] = "Could not disable Smooth Motion. Exit the game completely, or turn off Smooth Motion manually in NVIDIA App and try again.",
+        ["该游戏已开启 MFG 多帧生成，不能同时开启 Smooth Motion"] = "MFG frame generation is active for this game; Smooth Motion cannot be enabled at the same time.",
+        ["还原失败：没有找到备份记录，或有补丁文件被占用。请先完全关闭游戏（包括 UnityCrashHandler64 等残留进程）后再点一次还原"] = "Restore failed: no backup record was found, or a patch file is locked. Close the game completely (including leftover UnityCrashHandler64 processes) and try restoring again.",
+        ["还原未完成：没有找到备份记录，或部分补丁文件被游戏进程占用。请完全关闭游戏（包括 UnityCrashHandler64）后再点一次还原"] = "Restore incomplete: no backup record was found, or some patch files are locked by the game process. Close the game completely (including UnityCrashHandler64) and restore again.",
         ["SM86 多帧生成安装完成，可在下方「配置多帧生成」调整参数"] = "SM86 frame generation installed. Use \"Configure\" below to tune it.",
         ["DLSS5 已还原"] = "DLSS5 restored.",
         ["DLSS NR 模型安装失败"] = "Failed to install the DLSS NR model.",
@@ -5784,5 +5856,6 @@ public class MainForm : Form
     [DllImport("dwmapi.dll")]
     private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int value, int size);
 }
+
 
 

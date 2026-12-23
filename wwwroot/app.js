@@ -49,7 +49,7 @@
     smoothTab: 'official',
     hsf: null,
     downloads: {},
-    version: '1.77.6',
+    version: '1.77.7',
     isBeta: false,
     bigView: true
   };
@@ -63,7 +63,7 @@
 
   var EN = {
     'app.brand': 'Frame Gen + DLSS5 Enabler',
-    'app.sub': 'V1.77.6-Beta',
+    'app.sub': 'V1.77.7-Beta',
     'app.brandSub': 'Frame Gen + DLSS5',
     'nav.home': 'Home',
     'nav.usage': 'Usage Guide',
@@ -263,6 +263,11 @@
     'hsf.languageChinese': '简体中文（汉化版）',
     'hsf.languageEnglish': 'English (original HSF)',
     'hsf.languageTip': 'Changing this only affects new installs. For a game that already has HSF, click “Switch to English” or “Switch to Chinese” on its card; the app restores the old install first, then installs the target language.',
+    'update.v1777Title': 'V1.77.7 Update Notes',
+    'update.v1777a1': '· Fixed MFG crashing on launch when NVIDIA App Smooth Motion is enabled for the game: before installing MFG, the app now checks that game\'s Smooth Motion state, offers to turn it off and continue, and blocks enabling Smooth Motion while MFG frame generation is active.',
+    'update.v1777a2': '· Verified on Nomad Drive: after disabling Smooth Motion for the game, MFG loads without NvPresent64.dll and the game reaches the main menu and runs normally.',
+    'update.v1777a3': '· Fixed MFG restore leaving newly added patch files behind: file/folder deletion now retries while the game is releasing locks, removes all tracked added files plus the RTXMFG-Streamline and MFG-Unlocker folders, and reports failure instead of claiming success when anything is still locked or no backup record exists.',
+    'update.v1777a4': '· Beta version bumped to V1.77.7.0.',
     'update.v1776Title': 'V1.77.6 Update Notes',
     'update.v1776a1': '· Fixed DLSS-only games showing “RTXMFG-Streamline folder is missing” after enabling MFG: RTXMFG-Streamline is now deployed for every game without native frame generation, including DLSS-only games.',
     'update.v1776a2': '· Fixed the crash on DLSS-only games after adding RTXMFG-Streamline: MFG installation now follows the official MFGUnlocker 1.8.1 package layout and no longer writes or overwrites nvngx_dlss.dll / nvngx_dlssg.dll in the game folder; models come from the NVIDIA 621.24+ driver (older drivers get models inside RTXMFG-Streamline instead).',
@@ -3202,7 +3207,7 @@
         delete state.downloads[d.id || 'release'];
         renderDownload();
       } else if (d.type === 'appinfo') {
-        state.version = d.version || '1.77.6';
+        state.version = d.version || '1.77.7';
         state.isBeta = !!d.isBeta;
         state.installPath = d.installPath || '';
         document.getElementById('setDataPath').textContent = d.dataPath || '—';

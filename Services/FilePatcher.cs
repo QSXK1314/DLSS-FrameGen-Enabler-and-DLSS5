@@ -2732,6 +2732,46 @@ private static string? FindNvngxDlss(string gamePath, string exeDir, bool skipEx
 		return (filesToDelete: list.Distinct().ToList(), filesToRestore: list2.Distinct().ToList(), dirsToDelete: list3.Distinct().ToList());
 	}
 
+	/// <summary>带短重试的删除：游戏刚退出时 DLL 可能仍被短暂占用，重试几次；仍失败则返回 false，让界面提示用户关闭游戏后重试。</summary>
+	private static bool DeleteWithRetry(string path, bool recursive = false)
+	{
+		for (int i = 0; i < 8; i++)
+		{
+			try
+			{
+				if (File.Exists(path))
+				{
+					File.SetAttributes(path, FileAttributes.Normal);
+					File.Delete(path);
+				}
+				else if (Directory.Exists(path))
+				{
+					if (recursive)
+					{
+						foreach (string file in Directory.GetFiles(path, "*", SearchOption.AllDirectories))
+						{
+							try { File.SetAttributes(file, FileAttributes.Normal); } catch { }
+						}
+						Directory.Delete(path, recursive: true);
+					}
+					else
+					{
+						Directory.Delete(path, recursive: false);
+					}
+				}
+				if (!File.Exists(path) && !Directory.Exists(path))
+				{
+					return true;
+				}
+			}
+			catch
+			{
+			}
+			System.Threading.Thread.Sleep(150);
+		}
+		return !File.Exists(path) && !Directory.Exists(path);
+	}
+
 	public static bool RestoreFrameGen(GameInfo game)
 	{
 		try
@@ -2764,6 +2804,11 @@ private static string? FindNvngxDlss(string gamePath, string exeDir, bool skipEx
 				{
 					allGameBackupDirs.Add(match.Dir);
 				}
+			}
+			if (allGameBackupDirs.Count == 0)
+			{
+				// 没有任何多帧生成备份记录时不能宣称还原成功，否则界面会清掉开关状态但补丁仍残留。
+				return false;
 			}
 			new List<string>();
 			HashSet<string> hashSet = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -2830,6 +2875,7 @@ private static string? FindNvngxDlss(string gamePath, string exeDir, bool skipEx
 				}
 			}
 			int num2 = 0;
+				bool cleanupFailed = false;
 				foreach (string item5 in hashSet3)
 					try
 					{
@@ -2859,8 +2905,14 @@ private static string? FindNvngxDlss(string gamePath, string exeDir, bool skipEx
 						}
 						if (File.Exists(item5) && !item5.Contains(BackupBaseDir) && shouldDeleteFG)
 						{
-							File.Delete(item5);
-							num2++;
+							if (DeleteWithRetry(item5))
+							{
+								num2++;
+							}
+							else if (File.Exists(item5))
+							{
+								cleanupFailed = true;
+							}
 						}
 					}
 					catch
@@ -2892,8 +2944,8 @@ try
                 }
                 if (File.Exists(f) && shouldDeleteMfg)
                 {
-                    File.Delete(f);
-                    num2++;
+                    if (DeleteWithRetry(f)) num2++;
+                    else if (File.Exists(f)) cleanupFailed = true;
                 }
             }
         }
@@ -2905,8 +2957,8 @@ try
         string mfgDataDir = Path.Combine(exeDir, "MFG-Unlocker");
         if (Directory.Exists(mfgDataDir))
         {
-            Directory.Delete(mfgDataDir, recursive: true);
-            num2++;
+            if (DeleteWithRetry(mfgDataDir, recursive: true)) num2++;
+            else cleanupFailed = true;
         }
     }
     catch { }
@@ -2918,14 +2970,14 @@ try
 	string sm86Dir = Path.Combine(exeDir, "dlssg_sm86");
 	if (Directory.Exists(sm86Dir))
 	{
-		Directory.Delete(sm86Dir, recursive: true);
-		num2++;
+		if (DeleteWithRetry(sm86Dir, recursive: true)) num2++;
+		else cleanupFailed = true;
 	}
 	string sm86Ini = Path.Combine(exeDir, "dlssg_sm86.ini");
 	if (File.Exists(sm86Ini))
 	{
-		File.Delete(sm86Ini);
-		num2++;
+		if (DeleteWithRetry(sm86Ini)) num2++;
+		else cleanupFailed = true;
 	}
 	// 配置窗口保存时自动生成的备份，也要一起清掉
 	string sm86IniBak = Path.Combine(exeDir, "dlssg_sm86.ini.bak");
@@ -3035,7 +3087,8 @@ catch { }
 				{
 					if (isMfgOwnedDir)
 					{
-						Directory.Delete(item6, recursive: true);
+						if (DeleteWithRetry(item6, recursive: true)) num2++;
+						else cleanupFailed = true;
 					}
 					else if (Directory.GetFileSystemEntries(item6).Length == 0)
 					{
@@ -3045,7 +3098,12 @@ catch { }
 				}
 				catch
 				{
+					cleanupFailed = true;
 				}
+			}
+			if (cleanupFailed)
+			{
+				return false;
 			}
 			// 搜索并删除共用目录（reshade-shaders、host64、runtime、Fonts）
 			// 如果DLSS5已经还原了，就可以删除这些共用目录

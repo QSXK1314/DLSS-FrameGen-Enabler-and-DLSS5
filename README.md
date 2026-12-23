@@ -8,18 +8,28 @@
 
 | 通道 / Channel | 版本 | 安装包 | 大小 | 下载 |
 | --- | --- | --- | --- | --- |
-| 测试版 / Beta | V1.77.6 | `DFGE-V1.77.6.Beta.zip` | 待测 | 待发布 |
+| 测试版 / Beta | V1.77.7 | `DFGE-V1.77.7.Beta.zip` | 待测 | 待发布 |
 | 稳定版 / Stable | V1.57 | `DFGE-V1.57.zip` | 1.97 GB | [下载](https://github.com/QSXK1314/DLSS-FrameGen-Enabler-and-DLSS5/releases/download/V1.57/DFGE-V1.57.zip) |
 
 - 官网 / Website：https://qsxk1314.github.io/DLSS-FrameGen-Enabler-and-DLSS5/
 - 全部版本 / All releases：https://github.com/QSXK1314/DLSS-FrameGen-Enabler-and-DLSS5/releases
-- 校验值 / Checksum：`DFGE-V1.77.6.Beta.zip` 发布后更新
+- 校验值 / Checksum：`DFGE-V1.77.7.Beta.zip` 发布后更新
 
-- 当前测试版 / Current beta version：**V1.77.6.0**
-- 更新内容版本 / Changelog version：**V1.77.6（V1.77.5、V1.77.4、V1.77.3、V1.77.2、V1.77.1、V1.77、V1.76、V1.75、V1.65 更新内容 + V1.63.2 历史）**
+- 当前测试版 / Current beta version：**V1.77.7.0**
+- 更新内容版本 / Changelog version：**V1.77.7（V1.77.6、V1.77.5、V1.77.4、V1.77.3、V1.77.2、V1.77.1、V1.77、V1.76、V1.75、V1.65 更新内容 + V1.63.2 历史）**
 - 测试版源码分支 / Beta source branch：`beta`
 - 稳定版源码分支 / Stable source branch：`master`
 - 当前为测试版，功能和界面仍可能调整。
+
+## V1.77.7 更新内容 / V1.77.7 Changelog
+
+1. **修复 NVIDIA Smooth Motion 与 MFG 冲突导致进游戏崩溃**
+   实测 Nomad Drive 时确认：该游戏在 NVIDIA App 中开启了「平滑运动（Smooth Motion）」，游戏启动时会注入 `NvPresent64.dll` 并在 `nvngx` / `nvcuda64` 层与 MFG 的 Streamline 场景流发生 `0xC0000005` 崩溃。现在安装 MFG 前会自动读取该游戏在 NVIDIA 驱动配置里的 Smooth Motion 状态，如已开启会弹窗提示「关闭并继续」；关闭后 MFG 不再触发 `NvPresent64.dll` 注入，游戏可正常进入主菜单并稳定运行。已开启 MFG 多帧生成时也会禁止在本工具内再次打开 Smooth Motion。
+
+2. **修复 MFG 还原残留补丁文件**
+   还原逻辑新增 `DeleteWithRetry`（最多 8 次、每次 150ms）：按 `added_files.txt` 删除所有新增补丁文件、`RTXMFG-Streamline`、`MFG-Unlocker` 目录及其日志；如果游戏进程（如 `UnityCrashHandler64`）尚未释放文件，会明确提示「还原失败 / 还原未完成，请完全关闭游戏后再点一次还原」，不再在文件仍残留时显示还原成功。找不到备份记录时同样会返回失败，避免误清开关状态。测试版版本号提升到 V1.77.7.0。
+
+手动处理方式：NVIDIA App → 图形 → 程序设置 → 选择 `Nomad Drive` → 驱动设置 → 将「平滑运动 / Smooth Motion」设为关闭（全局设置里关闭也可以）。
 
 ## V1.77.6 更新内容 / V1.77.6 Changelog
 

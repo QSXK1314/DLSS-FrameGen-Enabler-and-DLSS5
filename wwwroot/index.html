@@ -4,7 +4,7 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>多帧生成+DLSS5开启工具</title>
-<link rel="stylesheet" href="app.css?v=1.77.6.0" />
+<link rel="stylesheet" href="app.css?v=1.77.7.0" />
 </head>
 <body>
 <div id="app">
@@ -14,7 +14,7 @@
       <img class="tb-logo" src="app-icon.png" alt="" draggable="false" />
       <div class="tb-text">
         <div class="tb-brand" data-i18n="app.brand">多帧生成+DLSS5开启工具</div>
-        <div class="tb-sub" data-i18n="app.sub">V1.77.6-Beta</div>
+        <div class="tb-sub" data-i18n="app.sub">V1.77.7-Beta</div>
       </div>
     </div>
     <div class="tb-right">
@@ -169,6 +169,13 @@
       </div>
 
       <div id="pageUpdate" class="page-pane hidden">
+        <div class="doc-card">
+          <div class="doc-h" data-i18n="update.v1777Title">V1.77.7 更新内容</div>
+          <div class="doc-li" data-i18n="update.v1777a1">· 修复 NVIDIA App 开启“平滑运动（Smooth Motion）”时 MFG 进游戏崩溃：安装 MFG 前会自动检查该游戏的 Smooth Motion 状态，已开启时提示“关闭并继续”；同时禁止在已开启 MFG 多帧生成游戏上再次开启 Smooth Motion。</div>
+          <div class="doc-li" data-i18n="update.v1777a2">· 已用 Nomad Drive 实测确认：关闭该游戏的 Smooth Motion 后，MFG 不再注入 NvPresent64.dll，主菜单和游戏内均正常运行不崩溃。</div>
+          <div class="doc-li" data-i18n="update.v1777a3">· 修复 MFG 还原后新增补丁文件残留：删除文件/目录时会对游戏进程占用做重试清理，按记录删除全部新增文件及 RTXMFG-Streamline、MFG-Unlocker 目录；仍有残留或找不到备份记录时会明确提示还原失败，不再假装成功。</div>
+          <div class="doc-li" data-i18n="update.v1777a4">· 测试版版本号提升到 V1.77.7.0。</div>
+        </div>
         <div class="doc-card">
           <div class="doc-h" data-i18n="update.v1776Title">V1.77.6 更新内容</div>
           <div class="doc-li" data-i18n="update.v1776a1">· 修复只支持 DLSS 的游戏开启 MFG 后提示「RTXMFG-Streamline 文件夹不见了」：现在所有没有原生多帧生成的游戏（包括只支持 DLSS 的游戏）都会部署 RTXMFG-Streamline 场景流目录。</div>
@@ -923,7 +930,7 @@
         <div class="doc-card about-card">
           <div class="about-logo"><img src="app-icon-256.png" alt="DLSS Toolbox" draggable="false" /></div>
           <div class="about-name" data-i18n="about.name">多帧生成 + DLSS5 开启工具</div>
-          <div class="about-ver" id="aboutVer">版本：V1.77.6.0</div>
+          <div class="about-ver" id="aboutVer">版本：V1.77.7.0</div>
           <div class="about-line" data-i18n="about.devlang">开发语言：C# + WebView2 + 自绘 HTML</div>
           <div class="about-line" data-i18n="about.openSource">本软件已免费开源，欢迎 Star 和 Fork！</div>
         </div>
@@ -1122,7 +1129,7 @@
 
   <div id="toast" class="toast"></div>
 </div>
-<script src="app.js?v=1.77.6.0"></script>
+<script src="app.js?v=1.77.7.0"></script>
 </body>
 </html>
 
