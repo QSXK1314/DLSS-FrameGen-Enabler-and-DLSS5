@@ -456,7 +456,30 @@ html[data-theme="dark"] .ctx-item.danger:hover { background: #3b2429; }
   left: 8px;
   right: 8px;
   display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
   z-index: 2;
+}
+.poster-top .native-badge {
+  display: inline-flex;
+  align-items: center;
+  font-size: calc(var(--font-scale) * 10px);
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: 0.2px;
+  padding: 3px 7px;
+  border-radius: 7px;
+  color: #fff;
+  background: linear-gradient(180deg, #2fc46f 0%, #169a4f 100%);
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  box-shadow: 0 2px 8px rgba(12, 100, 52, 0.4);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+  white-space: nowrap;
+}
+.poster-top .native-badge.mfg {
+  background: linear-gradient(180deg, #35d97c 0%, #14a34f 100%);
+  box-shadow: 0 2px 10px rgba(20, 163, 79, 0.5);
 }
 .poster-top .status {
   backdrop-filter: blur(8px);

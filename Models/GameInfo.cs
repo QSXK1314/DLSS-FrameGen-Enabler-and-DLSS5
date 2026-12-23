@@ -22,6 +22,10 @@ public class GameInfo : INotifyPropertyChanged
 
 	private bool _supportsFrameGen;
 
+	private bool _supportsDlss;
+
+	private bool _nativeSupportChecked;
+
 	private bool _is2077;
 
 	private bool _isYanYun;
@@ -216,6 +220,34 @@ public class GameInfo : INotifyPropertyChanged
 		{
 			_supportsFrameGen = value;
 			OnPropertyChanged("SupportsFrameGen");
+		}
+	}
+
+	/// <summary>游戏原生支持 DLSS（目录中存在原生 nvngx_dlss.dll / sl.dlss.dll，或原生支持帧生成）。</summary>
+	public bool SupportsDlss
+	{
+		get
+		{
+			return _supportsDlss;
+		}
+		set
+		{
+			_supportsDlss = value;
+			OnPropertyChanged("SupportsDlss");
+		}
+	}
+
+	/// <summary>是否已经按当前版本规则检测过原生 DLSS / 多帧生成支持（旧存档迁移用）。</summary>
+	public bool NativeSupportChecked
+	{
+		get
+		{
+			return _nativeSupportChecked;
+		}
+		set
+		{
+			_nativeSupportChecked = value;
+			OnPropertyChanged("NativeSupportChecked");
 		}
 	}
 

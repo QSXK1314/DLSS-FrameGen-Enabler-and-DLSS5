@@ -15,14 +15,14 @@ using DLSSFrameGenEnabler_WinUI3.Models;
 namespace DLSSFrameGenEnabler_WinUI3.Services;
 
 /// <summary>
-/// HSF（Hunter's Sloppy Frames）0.10.1 内置安装器。
+/// HSF（Hunter's Sloppy Frames）0.13 内置安装器。
 /// HSF 是 ReShade 的 add-on，不是独立程序：本服务负责把 ReShade 6.8 add-on
 /// 版和 HSF 的 addon / Streamline / HSF.fx / HSF.ini 写进游戏目录，并记录清单，
 /// 还原时只动自己安装的文件，不覆盖游戏原有文件。
 /// </summary>
 public static class HsfService
 {
-    public const string HsfVersion = "0.10.1";
+    public const string HsfVersion = "0.13";
     public const int MenuLanguageFollowApp = 0;
     public const int MenuLanguageChinese = 1;
     public const int MenuLanguageEnglish = 2;
@@ -899,6 +899,7 @@ public static class HsfService
         string sourceDll = Path.Combine(PatchRoot, "MFG", "MFGUnlocker.dll");
         string sourceLicense = Path.Combine(PatchRoot, "MFG", "LICENSE");
         string sourceNotice = Path.Combine(PatchRoot, "MFG", "NOTICE.md");
+        string sourceStreamlineDir = Path.Combine(PatchRoot, "MFG", "Only for games without DLSS", "RTXMFG-Streamline");
         string exeDir = Path.GetDirectoryName(game.ExePath) ?? "";
         string installDir = string.IsNullOrWhiteSpace(status.InstallDir)
             ? ResolveInstallDir(game, exeDir)
@@ -922,6 +923,11 @@ public static class HsfService
         try
         {
             CopyFileWithBackup(sourceDll, targetDll, installDir, backupFilesDir, manifest);
+            // MFG-Unlocker 1.8.1：无 DLSS 的 RTX 游戏需要放在 mod DLL 旁的 RTXMFG-Streamline（NVIDIA sl.interposer.dll）才能启用场景流。
+            if (Directory.Exists(sourceStreamlineDir))
+                CopyDirectoryWithBackup(sourceStreamlineDir,
+                    Path.Combine(installDir, "HSF_streamline", "mods", "RTXMFG-Streamline"),
+                    installDir, backupFilesDir, manifest);
             if (File.Exists(sourceLicense))
                 CopyFileWithBackup(sourceLicense, Path.Combine(installDir, "HSF-MFG-Unlocker-LICENSE.txt"),
                     installDir, backupFilesDir, manifest);
@@ -943,8 +949,8 @@ public static class HsfService
         return new InstallResult
         {
             Success = true,
-            Message = T("MFG-Unlocker 已放入 HSF helper 的 mods 目录。Vulkan / DX11 游戏重启后生效；DX12 游戏仍需按官方说明改名放到游戏 exe 旁。",
-                "MFG-Unlocker was placed in the HSF helper mods folder. Vulkan / DX11 games take effect after a restart; for DX12, still rename and place it next to the game exe as the official guide says.")
+            Message = T("MFG-Unlocker 已放入 HSF helper 的 mods 目录（无 DLSS 游戏所需的 RTXMFG-Streamline 已一并放入）。Vulkan / DX11 游戏重启后生效；DX12 游戏仍需按官方说明改名放到游戏 exe 旁。",
+                "MFG-Unlocker was placed in the HSF helper mods folder, together with RTXMFG-Streamline for games without DLSS. Vulkan / DX11 games take effect after a restart; for DX12, still rename and place it next to the game exe as the official guide says.")
         };
     }
 

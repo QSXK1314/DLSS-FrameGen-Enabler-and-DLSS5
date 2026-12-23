@@ -517,7 +517,22 @@ public class MainForm : Form
                         }
                     }
                     _games.AddRange(unique);
-                    if (unique.Count != originalCount)
+                    // 旧存档没有原生 DLSS 标记：启动时迁移一次，按当前目录重新识别原生支持
+                    bool supportChanged = false;
+                    foreach (GameInfo g in _games)
+                    {
+                        if (!g.NativeSupportChecked)
+                        {
+                            bool oldFrame = g.SupportsFrameGen;
+                            bool oldDlss = g.SupportsDlss;
+                            GameScanner.RefreshNativeSupport(g);
+                            if (oldFrame != g.SupportsFrameGen || oldDlss != g.SupportsDlss)
+                            {
+                                supportChanged = true;
+                            }
+                        }
+                    }
+                    if (unique.Count != originalCount || supportChanged)
                     {
                         SaveGames();
                     }
@@ -998,13 +1013,6 @@ public class MainForm : Form
             return;
         }
 
-        // 与正式版 UpdateButtonStates 一致：不支持多帧生成且未开启时禁止安装
-        if (op == "frame" && !game.SupportsFrameGen && !game.FrameGenEnabled)
-        {
-            PostStatus("这个游戏不支持多帧生成：目录里没有检测到 DLSS / 帧生成特征");
-            return;
-        }
-
         _busy = true;
         try
         {
@@ -1072,6 +1080,25 @@ public class MainForm : Form
             return;
         }
 
+        // 只有原生支持多帧生成的游戏才能选择经典 / SM86；只支持 DLSS 或不支持 DLSS 的游戏只能使用 MFG 方案
+        if (!game.SupportsFrameGen)
+        {
+            string? mfgOnly = await ShowChoiceAsync(
+                Lang("安装 MFG 多帧生成", "Install MFG Frame Generation"),
+                Lang("该游戏没有原生多帧生成，只能选择 MFG 方案，不能使用 SM86 方案。将按 MFGUnlocker 1.8.1 官方结构安装（version.dll + RTXMFG-Streamline 场景流，不再覆盖游戏原生 DLSS 模型文件），确定继续吗？",
+                    "This game has no native Frame Generation and can only use the MFG scheme; SM86 is not available. The official MFG 1.8.1 layout will be installed (version.dll + RTXMFG-Streamline scene feed, without overwriting native DLSS model files). Continue?"),
+                new List<(string, string, string)>
+                {
+                    ("mfg", Lang("安装 MFG 方案", "Install MFG scheme"), Lang("部署 MFG 1.8.1 官方文件（version.dll + RTXMFG-Streamline）", "Deploy official MFG 1.8.1 files (version.dll + RTXMFG-Streamline)")),
+                    ("no", Lang("取消", "Cancel"), Lang("保持现状", "Keep everything as is"))
+                });
+            if (mfgOnly == "mfg")
+            {
+                await InstallMfgFrameGenAsync(game);
+            }
+            return;
+        }
+
         string? mode = await ShowChoiceAsync(
             Lang("安装多帧生成", "Install Frame Generation"),
             Lang("请选择安装模式", "Choose an installation mode"),
@@ -1110,7 +1137,7 @@ public class MainForm : Form
             Lang("MFG 方案与 SM86 方案只能二选一开启", "MFG and SM86 can only be enabled one at a time"),
             new List<(string, string, string)>
             {
-                ("mfg", Lang("MFG 方案", "MFG scheme"), Lang("画质与帧率比较均衡，会替换游戏原文件", "Balanced image quality and frame rate; replaces original game files")),
+                ("mfg", Lang("MFG 方案", "MFG scheme"), Lang("画质与帧率比较均衡，原生多帧生成游戏只部署 MFGUnlocker DLL", "Balanced image quality and frame rate; native Frame Gen games only receive the MFGUnlocker DLL")),
                 ("sm86", Lang("SM86 方案（推荐）", "SM86 scheme (recommended)"), Lang("不替换游戏原文件，附带内核优化，可自由搭配 DLSS 超分 + XeSS 补帧", "Does not replace original files, includes kernel optimizations, and can pair DLSS upscaling with XeSS frame generation"))
             });
         if (method == null)
@@ -1120,39 +1147,7 @@ public class MainForm : Form
 
         if (method == "mfg")
         {
-            // 旧版安装识别：安装选项已不再提供 2.0.0，这里只拦住旧配置直接叠 MFG。
-            if (game.Dlss5Enabled && game.GitcVersion == "2.0.0")
-            {
-                string? warn = await ShowChoiceAsync(
-                    Lang("兼容性提醒", "Compatibility warning"),
-                    Lang("检测到旧版 GITC DLSS5 安装。旧版与 MFG 方案同时开启会导致游戏崩溃，建议先还原 DLSS5 并重装 2.1.0，或改用 SM86 方案。仍要继续安装 MFG 吗？",
-                        "A legacy GITC DLSS5 installation was detected. Enabling MFG with it will crash the game. Restore DLSS5 and install 2.1.0, or switch to the SM86 scheme. Continue installing MFG anyway?"),
-                    new List<(string, string, string)>
-                    {
-                        ("go", Lang("仍要继续", "Continue anyway"), Lang("自行承担崩溃风险", "You accept the crash risk")),
-                        ("no", Lang("取消安装", "Cancel"), Lang("返回列表", "Return to the list"))
-                    });
-                if (warn != "go")
-                {
-                    return;
-                }
-            }
-
-            ShowProgress(Lang("正在安装 MFG 多帧生成…", "Installing MFG frame generation…"));
-            bool ok = await Task.Run(() => FilePatcher.InstallAdvancedFrameGen(game));
-            HideProgress();
-            if (ok)
-            {
-                game.FrameGenEnabled = true;
-                SaveGames();
-                PushGames();
-                PostSettings();
-                PostStatus("MFG 多帧生成安装完成");
-            }
-            else
-            {
-                PostStatus("安装失败，请检查游戏目录权限");
-            }
+            await InstallMfgFrameGenAsync(game);
         }
         else if (method == "sm86")
         {
@@ -1171,6 +1166,43 @@ public class MainForm : Form
             {
                 PostStatus("安装失败，请检查游戏目录权限");
             }
+        }
+    }
+
+    private async Task InstallMfgFrameGenAsync(GameInfo game)
+    {
+        // 旧版安装识别：安装选项已不再提供 2.0.0，这里只拦住旧配置直接叠 MFG。
+        if (game.Dlss5Enabled && game.GitcVersion == "2.0.0")
+        {
+            string? warn = await ShowChoiceAsync(
+                Lang("兼容性提醒", "Compatibility warning"),
+                Lang("检测到旧版 GITC DLSS5 安装。旧版与 MFG 方案同时开启会导致游戏崩溃，建议先还原 DLSS5 并重装 2.1.0。仍要继续安装 MFG 吗？",
+                    "A legacy GITC DLSS5 installation was detected. Enabling MFG with it will crash the game. Restore DLSS5 and install 2.1.0. Continue installing MFG anyway?"),
+                new List<(string, string, string)>
+                {
+                    ("go", Lang("仍要继续", "Continue anyway"), Lang("自行承担崩溃风险", "You accept the crash risk")),
+                    ("no", Lang("取消安装", "Cancel"), Lang("返回列表", "Return to the list"))
+                });
+            if (warn != "go")
+            {
+                return;
+            }
+        }
+
+        ShowProgress(Lang("正在安装 MFG 多帧生成…", "Installing MFG frame generation…"));
+        bool ok = await Task.Run(() => FilePatcher.InstallAdvancedFrameGen(game));
+        HideProgress();
+        if (ok)
+        {
+            game.FrameGenEnabled = true;
+            SaveGames();
+            PushGames();
+            PostSettings();
+            PostStatus("MFG 多帧生成安装完成");
+        }
+        else
+        {
+            PostStatus("安装失败，请检查游戏目录权限");
         }
     }
 
@@ -2474,7 +2506,7 @@ public class MainForm : Form
             string apiBase = GetGithubReleasesApi(githubUrl);
             using HttpClient client = new HttpClient();
             client.Timeout = TimeSpan.FromSeconds(30);
-            client.DefaultRequestHeaders.UserAgent.ParseAdd("DLSSFrameGenEnabler-WebUI/1.77.1");
+            client.DefaultRequestHeaders.UserAgent.ParseAdd("DLSSFrameGenEnabler-WebUI/1.77.6");
 
             string releasesJson = await client.GetStringAsync(apiBase + "?per_page=20");
             using JsonDocument doc = JsonDocument.Parse(releasesJson);
@@ -2527,7 +2559,7 @@ public class MainForm : Form
             {
                 using HttpClient latestClient = new HttpClient();
                 latestClient.Timeout = TimeSpan.FromSeconds(30);
-                latestClient.DefaultRequestHeaders.UserAgent.ParseAdd("DLSSFrameGenEnabler-WebUI/1.77.1");
+                latestClient.DefaultRequestHeaders.UserAgent.ParseAdd("DLSSFrameGenEnabler-WebUI/1.77.6");
                 using JsonDocument latestDoc = JsonDocument.Parse(
                     await latestClient.GetStringAsync(apiBase + "/latest"));
                 release = latestDoc.RootElement.Clone();
@@ -2892,7 +2924,7 @@ public class MainForm : Form
             }
             using HttpClient client = new HttpClient();
             client.Timeout = TimeSpan.FromMinutes(120);
-            client.DefaultRequestHeaders.UserAgent.ParseAdd("DLSSFrameGenEnabler-WebUI/1.77.1");
+            client.DefaultRequestHeaders.UserAgent.ParseAdd("DLSSFrameGenEnabler-WebUI/1.77.6");
 
             using HttpRequestMessage request = new HttpRequestMessage(HttpMethod.Get, job.DownloadUrl);
             if (job.DownloadedBytes > 0)
@@ -3773,6 +3805,8 @@ public class MainForm : Form
                             game.GamePath = pbzPath;
                             game.ExePath = pbzExe;
                             game.SupportsFrameGen = true;
+                            game.SupportsDlss = true;
+                            game.NativeSupportChecked = true;
                             unique.Add(game);
                         }
                         break;
@@ -5385,6 +5419,7 @@ public class MainForm : Form
                 tags = string.Join("  |  ", tagsList),
                 sm86,
                 supportsFrameGen = game.SupportsFrameGen,
+                supportsDlss = game.SupportsDlss,
                 frameOn = frameGen,
                 dlssOn = dlss5,
                 frameMode = game.FrameGenMode ?? "",

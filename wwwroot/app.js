@@ -49,7 +49,7 @@
     smoothTab: 'official',
     hsf: null,
     downloads: {},
-    version: '1.77.1',
+    version: '1.77.6',
     isBeta: false,
     bigView: true
   };
@@ -63,7 +63,7 @@
 
   var EN = {
     'app.brand': 'Frame Gen + DLSS5 Enabler',
-    'app.sub': 'V1.77.1-Beta',
+    'app.sub': 'V1.77.6-Beta',
     'app.brandSub': 'Frame Gen + DLSS5',
     'nav.home': 'Home',
     'nav.usage': 'Usage Guide',
@@ -228,7 +228,7 @@
     'hsf.note1': "· HSF is not a standalone app but a ReShade add-on: this page installs or reuses ReShade 6.8 add-on support, then adds hsf.addon64/32, HSF_streamline, HSF.fx and HSF.ini.",
     'hsf.note2': '· DX12 games with DLSS enabled can feed HSF with the game’s own DLSS data. DX9 / DX11 / Vulkan and DX12 games without DLSS can click “Install LaunchPad” to add the iMMERSE LaunchPad flow source (downloaded from the official iMMERSE GitHub; not redistributed with this app). LaunchPad’s optical flow is better than the default NVOF and significantly reduces ghosting, so install it first.',
     'hsf.note3': '· RTX 50 supports high multipliers natively; RTX 20/30/40 are normally limited to 2X. Click “Install MFG-Unlocker” to put it into the HSF helper mods folder and unlock 3X-6X. For native DX12, still follow the official MFG-Unlocker guide and rename the DLL next to the game exe; if the game provider reports max frames 1, 3X+ still cannot be enabled.',
-    'hsf.note4': '· Single-player games only. Never use with online anti-cheat. HSF 0.10 is a preview; some games may crash or show HUD ghosting.',
+    'hsf.note4': '· Single-player games only. Never use with online anti-cheat. HSF 0.13 is a preview; some games may crash or show HUD ghosting.',
     'hsf.note5': '· After installing, press Home in game to open ReShade and enable HSF under Add-ons. Restart after changing API, resolution or game updates.',
     'hsf.ready': 'Ready',
     'hsf.missing': 'Missing',
@@ -258,11 +258,33 @@
     'hsf.gpuUnsupported': 'HSF needs an NVIDIA RTX 20/30/40/50',
     'hsf.packMissing': 'Built-in HSF pack is incomplete',
     'hsf.languageTitle': 'HSF menu language',
-    'hsf.languageDesc': 'Choose which HSF add-on gets installed. Chinese uses the translated build; English uses the original HSF 0.10 add-on. Installed games can switch directly from their card.',
+    'hsf.languageDesc': 'Choose which HSF add-on gets installed. Chinese uses the translated build; English uses the original HSF 0.13 add-on. Installed games can switch directly from their card.',
     'hsf.languageFollow': 'Follow app language',
     'hsf.languageChinese': '简体中文（汉化版）',
     'hsf.languageEnglish': 'English (original HSF)',
     'hsf.languageTip': 'Changing this only affects new installs. For a game that already has HSF, click “Switch to English” or “Switch to Chinese” on its card; the app restores the old install first, then installs the target language.',
+    'update.v1776Title': 'V1.77.6 Update Notes',
+    'update.v1776a1': '· Fixed DLSS-only games showing “RTXMFG-Streamline folder is missing” after enabling MFG: RTXMFG-Streamline is now deployed for every game without native frame generation, including DLSS-only games.',
+    'update.v1776a2': '· Fixed the crash on DLSS-only games after adding RTXMFG-Streamline: MFG installation now follows the official MFGUnlocker 1.8.1 package layout and no longer writes or overwrites nvngx_dlss.dll / nvngx_dlssg.dll in the game folder; models come from the NVIDIA 621.24+ driver (older drivers get models inside RTXMFG-Streamline instead).',
+    'update.v1776a3': '· Upgrading over an older beta install now restores or removes the legacy MFG model files left in the exe folder, avoiding leftovers from the previous deployment.',
+    'update.v1776a4': '· Beta version bumped to V1.77.6.0.',
+    'update.v1775Title': 'V1.77.5 Update Notes',
+    'update.v1775a1': '· Fixed DLSS-only games crashing after enabling MFG: RTXMFG-Streamline is now deployed only for games without native DLSS (as the official “Only for games without DLSS” package requires); games with DLSS keep their own Streamline.',
+    'update.v1775a2': '· Fixed MFG restore after repeated installs without restoring: all FrameGen backup records are now processed oldest to newest, newly added files and the RTXMFG-Streamline / MFG-Unlocker folders are removed, and original replaced files are restored correctly.',
+    'update.v1775a3': '· Beta version bumped to V1.77.5.0.',
+    'update.v1774Title': 'V1.77.4 Update Notes',
+    'update.v1774a1': '· Games without native Frame Generation (DLSS-only or no DLSS) can now only use the MFG scheme; Classic and SM86 are no longer offered for them.',
+    'update.v1774a2': '· MFG installation is split by capability: games with native Frame Generation receive only the MFGUnlocker proxy DLL (version.dll); DLSS-only and no-DLSS games receive all files (nvngx_dlssg.dll, nvngx_dlss.dll, version.dll, RTX40MFG-UI.ini, RTXMFG-Streamline, plus dinput8.dll for RE Engine games).',
+    'update.v1774a3': '· Beta version bumped to V1.77.4.0.',
+    'update.v1773Title': 'V1.77.3 Update Notes',
+    'update.v1773a1': '· The Frame Gen button is now unlocked for every game (no longer disabled for games without native DLSS / Frame Gen), and the right-click “Enable Frame Gen” item is unlocked too.',
+    'update.v1773a2': '· Game posters now show a green native-support badge at the top-left: games with native multi-frame generation show “MFG”, games with native DLSS only show “DLSS”, and games without native support show no badge.',
+    'update.v1773a3': '· The MFG scheme now bundles MFG-Unlocker 1.8.1 and deploys the RTXMFG-Streamline scene feed for games without native DLSS (included in backup / restore); older saved game lists are re-checked automatically on startup.',
+    'update.v1773a4': '· Beta version bumped to V1.77.3.0.',
+    'update.v1772Title': 'V1.77.2 Update Notes',
+    'update.v1772a1': '· HSF is upgraded to 0.13 Simplified Chinese (32/64-bit add-on rebuilt): adds Reflex 2 Frame Warp (BETA, DX12 only, needs NVIDIA nvngx_latewarp.dll), experimental OpenGL bridge, ALL SWITCHES / SAFE TRY crash protection, XeMFG tensor/shader selection with AUTO SWITCH, MINI overlay, HSF Monitor, and fixes Streamline fallback, DX11 frame capture and Vulkan/OpenGL depth handling.',
+    'update.v1772a2': '· MFG-Unlocker is upgraded to 1.8.1: games without DLSS gain scene feed (Vulkan up to 6x / XeMFG, 2D games, Fallout 4 / Elden Ring / Unreal Engine / Unity), RTX 30/20 can pass 2x and list 2x–6x, plus menu and OptiScaler fixes. The installer now also puts RTXMFG-Streamline in place for games without DLSS.',
+    'update.v1772a3': '· Beta version bumped to V1.77.2.0; official English HSF 0.13 add-on and updated license files are bundled.',
     'update.v1771Title': 'V1.77.1 Update Notes',
     'update.v1771a1': '· SM86 is upgraded to 0.4.3-bugfix2, a critical hotfix for the 0.4.3-bugfix import-table regression; all bugfix stability fixes are included.',
     'update.v1771a2': '· Fixes the Windows 10 19045 + Engine=XeSS “root signature deserializer failed: 0x80004002 → 0xbad00001” error, and OptiScaler .asi deployment failing with load_error 182 / No DLSSG Support.',
@@ -549,7 +571,7 @@
     'about.thanks4': '• GITC DLSS5 (ghostinthecamera)',
     'about.thanks5': '• DLSSG for SM86 / SM86 frame-gen patch (sdli1995, pipotoufikxyz-lgtm and community branches)',
     'about.thanks6': '• Smooth Motion Mod (ItsAdeline / NVSmooth30; RTXMFG SmoothMotion-next community build)',
-    'about.thanks7': '• HSF 0.10 (Capt-Hunter)',
+    'about.thanks7': '• HSF 0.13 (Capt-Hunter)',
     'about.thanks8': '• MFG-Unlocker (Michael Robles / dashdogy, MIT License)',
     'about.thanks9': '• iMMERSE LaunchPad (Pascal Gilcher / Marty McFly; downloaded from the official GitHub under the author’s licence, not redistributed with this app)',
     'about.thanks10': '• OptiCaptureHost (MK-JH / tegraultra, GPL-3.0; external capture host)',
@@ -832,11 +854,12 @@
     var tags = g.tags ? '<div class="tags">' + esc(g.tags) + '</div>' : '';
     var frameLabel = g.frameOn ? L('关闭多帧', 'Turn off Frame Gen') : L('多帧生成', 'Frame Gen');
     var dlssLabel = g.dlssOn ? L('关闭DLSS5', 'Turn off DLSS5') : 'DLSS5';
-    var canFrame = g.supportsFrameGen || g.frameOn;
     var anyOn = !!(g.frameOn || g.dlssOn || g.sm86);
     var statusClass = g.kind === 'on' ? 'on' : 'off';
     var statusText = esc(g.status);
-    var frameAttrs = canFrame ? '' : ' disabled title="' + L('该游戏不支持多帧生成', 'This game does not support Frame Gen') + '"';
+    var nativeBadge = g.supportsFrameGen
+      ? '<span class="native-badge mfg">' + L('多帧生成', 'MFG') + '</span>'
+      : (g.supportsDlss ? '<span class="native-badge dlss">DLSS</span>' : '');
     var posterClass = g.poster ? 'poster' : 'poster no-poster';
     var posterImg = g.poster ? '<img class="poster-img" src="' + esc(g.poster) + '" alt="" loading="lazy" draggable="false">' : '';
     var posterFallback = g.icon
@@ -846,7 +869,7 @@
       '<div class="' + posterClass + '">' + posterImg +
       '<div class="poster-fallback">' + posterFallback + '</div>' +
       '<div class="poster-shade"></div>' +
-      '<div class="poster-top"><span class="status ' + statusClass + '">' + statusText + '</span></div>' +
+      '<div class="poster-top">' + nativeBadge + '<span class="status ' + statusClass + '">' + statusText + '</span></div>' +
       '</div>' +
       '<div class="icon-box">' + icon + '</div>' +
       '<div class="meta"><div class="name">' + esc(g.name) + '</div>' +
@@ -854,7 +877,7 @@
       '<div class="card-right">' +
       '<div class="status ' + statusClass + '">' + statusText + '</div>' +
       '<div class="ops">' +
-      '<button class="mini' + (g.frameOn ? ' on' : '') + '"' + frameAttrs + ' data-op="frame" data-exe="' + esc(g.exe) + '">' + frameLabel + '</button>' +
+      '<button class="mini' + (g.frameOn ? ' on' : '') + '" data-op="frame" data-exe="' + esc(g.exe) + '">' + frameLabel + '</button>' +
       '<button class="mini' + (g.dlssOn ? ' dlss on' : ' dlss') + '" data-op="dlss5" data-exe="' + esc(g.exe) + '">' + dlssLabel + '</button>' +
       (g.sm86 ? '<button class="mini" data-op="sm86cfg" data-exe="' + esc(g.exe) + '">' + L('配置', 'Configure') + '</button>' : '') +
       '<button class="mini ghost' + (anyOn ? ' danger' : '') + '" data-op="restore" data-exe="' + esc(g.exe) + '">' + L('还原', 'Restore') + '</button>' +
@@ -915,7 +938,7 @@
     items.push(ctxItem(
       game.frameOn ? L('一键还原多帧生成', 'Restore Frame Gen') : L('一键开启多帧生成', 'Enable Frame Gen'),
       'frame',
-      !(game.supportsFrameGen || game.frameOn)
+      false
     ));
     items.push(ctxItem(
       game.dlssOn ? L('关闭DLSS5', 'Turn off DLSS5') : L('开启DLSS5', 'Enable DLSS5'),
@@ -3179,7 +3202,7 @@
         delete state.downloads[d.id || 'release'];
         renderDownload();
       } else if (d.type === 'appinfo') {
-        state.version = d.version || '1.77.1';
+        state.version = d.version || '1.77.6';
         state.isBeta = !!d.isBeta;
         state.installPath = d.installPath || '';
         document.getElementById('setDataPath').textContent = d.dataPath || '—';

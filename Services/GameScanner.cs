@@ -396,6 +396,9 @@ namespace DLSSFrameGenEnabler_WinUI3.Services
             RendererInfo renderer = RendererDetector.Detect(exePath, gameRoot);
             bool supportsDX9 = isDx9Manual || renderer.IsDX9;
             bool supportsDX11 = isDx9Manual ? false : renderer.SupportsDX11;
+            HashSet<string> addedPatchFiles = FilePatcher.GetAddedPatchFiles(gameRoot, exeDir);
+            bool nativeFrameGen = !isDx9Manual && supportsDX11 && CheckNativeFrameGenSupport(gameRoot, exeDir, addedPatchFiles);
+            bool nativeDlss = !isDx9Manual && supportsDX11 && CheckNativeDlssSupport(gameRoot, exeDir, addedPatchFiles);
             
             var game = new GameInfo
             {
@@ -409,25 +412,25 @@ namespace DLSSFrameGenEnabler_WinUI3.Services
                 IsREEngine = CheckREEngine(gameRoot),
                 Is2077 = gameName.Contains("Cyberpunk", StringComparison.OrdinalIgnoreCase),
                 IsYanYun = gameName.Contains("燕云", StringComparison.OrdinalIgnoreCase) || gameName.Contains("yysls", StringComparison.OrdinalIgnoreCase),
-                SupportsFrameGen = isDx9Manual ? false : (supportsDX11 && CheckNativeFrameGenSupport(gameRoot, exeDir))
+                SupportsFrameGen = nativeFrameGen,
+                SupportsDlss = nativeDlss,
+                NativeSupportChecked = true
             };
             
             // 燕云十六声特殊处理：已知支持多帧生成和DLSS5
             if (game.IsYanYun)
             {
                 game.SupportsFrameGen = true;
+                game.SupportsDlss = true;
                 game.IsDX9 = false;
                 game.SupportsDX11 = true;
             }
 
             // 影之刃零特殊处理：UE5游戏，原生支持DLSS 4.5和多帧生成，即使目录里没有独立dlssg文件也强制识别
-            if (gameName.Contains("影之刃零", StringComparison.OrdinalIgnoreCase) 
-                || gameName.Contains("Phantom Blade Zero", StringComparison.OrdinalIgnoreCase) 
-                || gameName.Contains("PBZ", StringComparison.OrdinalIgnoreCase)
-                || gameRoot.Contains("PBZ", StringComparison.OrdinalIgnoreCase)
-                || exeDir.Contains("PBZ", StringComparison.OrdinalIgnoreCase))
+            if (IsForcedNativeSupportGame(gameName, gameRoot, exeDir))
             {
                 game.SupportsFrameGen = true;
+                game.SupportsDlss = true;
                 game.IsDX9 = false;
                 game.SupportsDX11 = true;
             }
@@ -437,6 +440,7 @@ namespace DLSSFrameGenEnabler_WinUI3.Services
             {
                 // 纯DX9游戏
                 game.SupportsFrameGen = false;
+                game.SupportsDlss = false;
                 game.Dx9Dlss5Enabled = CheckDX9DLSS5Enabled(gameRoot, exeDir);
             }
             else
@@ -790,13 +794,15 @@ namespace DLSSFrameGenEnabler_WinUI3.Services
             RendererInfo renderer = RendererDetector.Detect(exeFile ?? Path.Combine(exeDir, gameName + ".exe"), gamePath);
             bool supportsDX9 = renderer.IsDX9;
             bool supportsDX11 = renderer.SupportsDX11;
-            // 只有游戏目录中有 nvngx_dlssg.dll 文件才允许开启多帧生成（游戏原生支持帧生成）
-            var supportsFrameGen = supportsDX11 && CheckNativeFrameGenSupport(gamePath, exeDir);
+            HashSet<string> addedPatchFiles = FilePatcher.GetAddedPatchFiles(gamePath, exeDir);
+            bool supportsFrameGen = supportsDX11 && CheckNativeFrameGenSupport(gamePath, exeDir, addedPatchFiles);
+            bool supportsDlss = supportsDX11 && CheckNativeDlssSupport(gamePath, exeDir, addedPatchFiles);
             
             // 燕云十六声特殊处理：已知支持多帧生成和DLSS5
             if (isYanYun)
             {
                 supportsFrameGen = true;
+                supportsDlss = true;
                 supportsDX9 = false;
                 supportsDX11 = true;
                 renderer.Api = "DX11 / DX12";
@@ -831,25 +837,26 @@ namespace DLSSFrameGenEnabler_WinUI3.Services
                 IsSourceEngine = renderer.IsSourceEngine,
                 Is2077 = is2077,
                 IsYanYun = isYanYun,
-                SupportsFrameGen = supportsFrameGen
+                SupportsFrameGen = supportsFrameGen,
+                SupportsDlss = supportsDlss,
+                NativeSupportChecked = true
             };
 
             // 影之刃零特殊处理：UE5游戏，原生支持DLSS 4.5和多帧生成，即使目录里没有独立dlssg文件也强制识别
-            if (gameName.Contains("影之刃零", StringComparison.OrdinalIgnoreCase) 
-                || gameName.Contains("Phantom Blade Zero", StringComparison.OrdinalIgnoreCase) 
-                || gameName.Contains("PBZ", StringComparison.OrdinalIgnoreCase)
-                || gamePath.Contains("PBZ", StringComparison.OrdinalIgnoreCase)
-                || exeDir.Contains("PBZ", StringComparison.OrdinalIgnoreCase))
+            if (IsForcedNativeSupportGame(gameName, gamePath, exeDir))
             {
                 game.SupportsFrameGen = true;
+                game.SupportsDlss = true;
                 game.IsDX9 = false;
                 game.SupportsDX11 = true;
             }
 
             // 自动检测游戏是否已开启补丁
-            if (!supportsDX11)
+            if (!game.SupportsDX11)
             {
                 // 纯DX9游戏
+                game.SupportsFrameGen = false;
+                game.SupportsDlss = false;
                 game.Dx9Dlss5Enabled = CheckDX9DLSS5Enabled(gamePath, exeDir);
             }
             else
@@ -1252,9 +1259,71 @@ namespace DLSSFrameGenEnabler_WinUI3.Services
             catch { return false; }
         }
 
+        // 影之刃零 / PBZ 等已确认原生支持 DLSS + 多帧生成，但目录里不一定有独立 dlssg 文件
+        private static bool IsForcedNativeSupportGame(string gameName, string gamePath, string exeDir)
+        {
+            gameName ??= "";
+            gamePath ??= "";
+            exeDir ??= "";
+            return gameName.Contains("影之刃零", StringComparison.OrdinalIgnoreCase)
+                || gameName.Contains("Phantom Blade Zero", StringComparison.OrdinalIgnoreCase)
+                || gameName.Contains("PBZ", StringComparison.OrdinalIgnoreCase)
+                || gamePath.Contains("PBZ", StringComparison.OrdinalIgnoreCase)
+                || exeDir.Contains("PBZ", StringComparison.OrdinalIgnoreCase)
+                || gameName.Contains("燕云", StringComparison.OrdinalIgnoreCase)
+                || gameName.Contains("yysls", StringComparison.OrdinalIgnoreCase)
+                || gamePath.Contains("yysls", StringComparison.OrdinalIgnoreCase)
+                || exeDir.Contains("yysls", StringComparison.OrdinalIgnoreCase);
+        }
+
+        /// <summary>
+        /// 重新检测游戏的原生 DLSS / 多帧生成支持（排除本工具自己安装进去的补丁 DLL）。
+        /// 用于旧存档迁移，也可在游戏目录变化后主动刷新。
+        /// </summary>
+        public static void RefreshNativeSupport(GameInfo game)
+        {
+            if (game == null) return;
+            try
+            {
+                string gamePath = game.GamePath ?? "";
+                string exeDir = !string.IsNullOrEmpty(game.ExePath) ? (Path.GetDirectoryName(game.ExePath) ?? "") : "";
+                bool forced = game.IsYanYun || IsForcedNativeSupportGame(game.Name, gamePath, exeDir);
+                bool hasPath = (!string.IsNullOrEmpty(gamePath) && Directory.Exists(gamePath))
+                    || (!string.IsNullOrEmpty(exeDir) && Directory.Exists(exeDir));
+                if (hasPath)
+                {
+                    string gameRoot = (!string.IsNullOrEmpty(gamePath) && Directory.Exists(gamePath)) ? gamePath : exeDir;
+                    HashSet<string> addedFiles = FilePatcher.GetAddedPatchFiles(gameRoot, exeDir);
+                    bool nativeFrame = CheckNativeFrameGenSupport(gameRoot, exeDir, addedFiles);
+                    bool nativeDlss = CheckNativeDlssSupport(gameRoot, exeDir, addedFiles);
+                    if (forced)
+                    {
+                        nativeFrame = true;
+                        nativeDlss = true;
+                    }
+                    if (!game.SupportsDX11 && !forced)
+                    {
+                        nativeFrame = false;
+                        nativeDlss = false;
+                    }
+                    game.SupportsFrameGen = nativeFrame;
+                    game.SupportsDlss = nativeDlss;
+                }
+                else if (forced)
+                {
+                    game.SupportsFrameGen = true;
+                    game.SupportsDlss = true;
+                }
+            }
+            catch { }
+            finally
+            {
+                game.NativeSupportChecked = true;
+            }
+        }
+
         // 检测游戏是否原生支持多帧生成（游戏目录中是否有 nvngx_dlssg.dll 文件）
-        // 检测游戏是否原生支持多帧生成（游戏目录中是否有 nvngx_dlssg.dll 文件）
-        public static bool CheckNativeFrameGenSupport(string gamePath, string exeDir)
+        public static bool CheckNativeFrameGenSupport(string gamePath, string exeDir, HashSet<string>? addedFiles = null)
         {
             try
             {
@@ -1263,76 +1332,166 @@ namespace DLSSFrameGenEnabler_WinUI3.Services
                 // 1. 先检查exe目录下是否有 nvngx_dlssg.dll
                 if (!string.IsNullOrEmpty(exeDir) && Directory.Exists(exeDir))
                 {
-                    if (File.Exists(Path.Combine(exeDir, targetFile)))
+                    if (HasNativeFileAtDepth(exeDir, targetFile, addedFiles, 1, 1))
                     {
                         return true;
                     }
                 }
                 
-                // 2. 精准判断游戏最根目录
-                string rootDir = exeDir;
-                // 优先使用gamePath（用户手动指定的游戏根目录）
-                if (!string.IsNullOrEmpty(gamePath) && Directory.Exists(gamePath))
+                // 2. 在游戏最根目录下搜索，深度15层
+                string rootDir = ResolveNativeSearchRoot(gamePath, exeDir);
+                if (string.IsNullOrEmpty(rootDir) || !Directory.Exists(rootDir))
                 {
-                    rootDir = gamePath;
+                    return false;
                 }
-                else if (!string.IsNullOrEmpty(exeDir) && Directory.Exists(exeDir))
-                {
-                    // 从exe目录往上找，精准判断游戏最根目录
-                    string checkDir = exeDir;
-                    string bestRoot = exeDir;
-                    for (int i = 0; i < 8; i++) // 最多往上找8层
-                    {
-                        var parent = Directory.GetParent(checkDir);
-                        if (parent == null || parent.FullName == checkDir) break;
-                        // 检查是否是盘符根目录，如果是就停止（不能回到盘符）
-                        if (parent.FullName.Length <= 3) break;
-                        checkDir = parent.FullName;
-                        // 判断是否是游戏最根目录：包含Engine目录（UE引擎游戏）
-                        if (Directory.Exists(Path.Combine(checkDir, "Engine")))
-                        {
-                            bestRoot = checkDir;
-                            break;
-                        }
-                        // 或者包含多个游戏特征目录（Content、Data、Binaries等）
-                        int featureCount = 0;
-                        string[] gameFeatures = { "Content", "content", "Data", "data", "Binaries", "binaries", "Retail", "retail", "Game", "game" };
-                        foreach (var feature in gameFeatures)
-                        {
-                            if (Directory.Exists(Path.Combine(checkDir, feature))) featureCount++;
-                        }
-                        if (featureCount >= 2)
-                        {
-                            bestRoot = checkDir;
-                            break;
-                        }
-                        // 或者有大于5MB的exe（游戏启动器通常在根目录）
-                        try
-                        {
-                            foreach (var f in Directory.GetFiles(checkDir, "*.exe", SearchOption.TopDirectoryOnly))
-                            {
-                                if (new FileInfo(f).Length > 5 * 1024 * 1024)
-                                {
-                                    bestRoot = checkDir;
-                                    break;
-                                }
-                            }
-                        }
-                        catch { }
-                    }
-                    rootDir = bestRoot;
-                }
-                
-                // 3. 在游戏最根目录下搜索，深度15层
-                var found = GetFilesWithDepthLimit(rootDir, targetFile, 15);
-                if (found.Length > 0)
+                return HasNativeFileAtDepth(rootDir, targetFile, addedFiles, 1, 15);
+            }
+            catch { return false; }
+        }
+
+        // 检测游戏是否原生支持 DLSS（存在原生 nvngx_dlss.dll / sl.dlss.dll，或原生支持帧生成）
+        public static bool CheckNativeDlssSupport(string gamePath, string exeDir, HashSet<string>? addedFiles = null)
+        {
+            try
+            {
+                if (CheckNativeFrameGenSupport(gamePath, exeDir, addedFiles))
                 {
                     return true;
                 }
-                
+                string[] candidates = new[] { "nvngx_dlss.dll", "sl.dlss.dll" };
+                if (!string.IsNullOrEmpty(exeDir) && Directory.Exists(exeDir))
+                {
+                    foreach (string name in candidates)
+                    {
+                        if (HasNativeFileAtDepth(exeDir, name, addedFiles, 1, 1))
+                        {
+                            return true;
+                        }
+                    }
+                }
+                string rootDir = ResolveNativeSearchRoot(gamePath, exeDir);
+                if (string.IsNullOrEmpty(rootDir) || !Directory.Exists(rootDir))
+                {
+                    return false;
+                }
+                foreach (string name in candidates)
+                {
+                    if (HasNativeFileAtDepth(rootDir, name, addedFiles, 1, 15))
+                    {
+                        return true;
+                    }
+                }
                 return false;
             }
             catch { return false; }
+        }
+
+        private static string ResolveNativeSearchRoot(string gamePath, string exeDir)
+        {
+            // 优先使用gamePath（用户手动指定的游戏根目录）
+            if (!string.IsNullOrEmpty(gamePath) && Directory.Exists(gamePath))
+            {
+                return gamePath;
+            }
+            if (string.IsNullOrEmpty(exeDir) || !Directory.Exists(exeDir))
+            {
+                return exeDir ?? "";
+            }
+            // 从exe目录往上找，精准判断游戏最根目录
+            string checkDir = exeDir;
+            string bestRoot = exeDir;
+            for (int i = 0; i < 8; i++) // 最多往上找8层
+            {
+                var parent = Directory.GetParent(checkDir);
+                if (parent == null || parent.FullName == checkDir) break;
+                // 检查是否是盘符根目录，如果是就停止（不能回到盘符）
+                if (parent.FullName.Length <= 3) break;
+                checkDir = parent.FullName;
+                // 判断是否是游戏最根目录：包含Engine目录（UE引擎游戏）
+                if (Directory.Exists(Path.Combine(checkDir, "Engine")))
+                {
+                    bestRoot = checkDir;
+                    break;
+                }
+                // 或者包含多个游戏特征目录（Content、Data、Binaries等）
+                int featureCount = 0;
+                string[] gameFeatures = { "Content", "content", "Data", "data", "Binaries", "binaries", "Retail", "retail", "Game", "game" };
+                foreach (var feature in gameFeatures)
+                {
+                    if (Directory.Exists(Path.Combine(checkDir, feature))) featureCount++;
+                }
+                if (featureCount >= 2)
+                {
+                    bestRoot = checkDir;
+                    break;
+                }
+                // 或者有大于5MB的exe（游戏启动器通常在根目录）
+                try
+                {
+                    foreach (var f in Directory.GetFiles(checkDir, "*.exe", SearchOption.TopDirectoryOnly))
+                    {
+                        if (new FileInfo(f).Length > 5 * 1024 * 1024)
+                        {
+                            bestRoot = checkDir;
+                            break;
+                        }
+                    }
+                }
+                catch { }
+            }
+            return bestRoot;
+        }
+
+        private static bool IsAddedPatchFile(string path, HashSet<string>? addedFiles)
+        {
+            if (addedFiles == null || addedFiles.Count == 0)
+            {
+                return false;
+            }
+            try
+            {
+                return addedFiles.Contains(Path.GetFullPath(path));
+            }
+            catch
+            {
+                return addedFiles.Contains(path);
+            }
+        }
+
+        // 深度受限查找原生 DLL，找到第一个未被本工具 backup 记录为“新增”的文件就立即返回
+        private static bool HasNativeFileAtDepth(string dir, string fileName, HashSet<string>? addedFiles, int currentDepth, int maxDepth)
+        {
+            if (string.IsNullOrEmpty(dir) || !Directory.Exists(dir))
+            {
+                return false;
+            }
+            try
+            {
+                foreach (string f in Directory.EnumerateFiles(dir, fileName, SearchOption.TopDirectoryOnly))
+                {
+                    if (!IsAddedPatchFile(f, addedFiles))
+                    {
+                        return true;
+                    }
+                }
+            }
+            catch { }
+            if (currentDepth >= maxDepth)
+            {
+                return false;
+            }
+            try
+            {
+                foreach (string sub in Directory.EnumerateDirectories(dir))
+                {
+                    if (HasNativeFileAtDepth(sub, fileName, addedFiles, currentDepth + 1, maxDepth))
+                    {
+                        return true;
+                    }
+                }
+            }
+            catch { }
+            return false;
         }
 
         public static bool CheckFrameGenEnabled(string gamePath, string exeDir)

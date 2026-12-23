@@ -11,7 +11,7 @@ namespace DLSSFrameGenEnabler_WinUI3.Services;
 public class FilePatcher
 {
 	public const string CurrentGitcVersion = "2.1.0";
-	public const string CurrentMfgVersion = "1.7.3";
+	public const string CurrentMfgVersion = "1.8.1";
 	public const string CurrentSm86Version = "0.4.3-bugfix2";
 
 	private static readonly string PatchesBaseDir = Path.Combine(AppContext.BaseDirectory, "Patches");
@@ -701,7 +701,7 @@ public class FilePatcher
 		}
 	}
 
-	private static void RecordAddedDir(string backupDir, string dirPath)
+	public static void RecordAddedDir(string backupDir, string dirPath)
 	{
 		try
 		{
@@ -711,6 +711,73 @@ public class FilePatcher
 			{
 				list.Add(dirPath);
 				File.WriteAllLines(path, list);
+			}
+		}
+		catch
+		{
+		}
+	}
+
+	/// <summary>
+	/// 收集本工具历次安装记录过的“新增补丁文件”路径（含旧版 AppData\Backups）。
+	/// 判断游戏是否原生支持 DLSS 时用来排除自己塞进去的 nvngx_dlss.dll / nvngx_dlssg.dll。
+	/// </summary>
+	public static HashSet<string> GetAddedPatchFiles(string gamePath, string exeDir)
+	{
+		HashSet<string> set = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+		try
+		{
+			CollectAddedFilesFromRoot(BackupBaseDir, set);
+		}
+		catch
+		{
+		}
+		try
+		{
+			string legacyDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "DLSSFrameGenEnabler", "Backups");
+			if (!string.Equals(legacyDir, BackupBaseDir, StringComparison.OrdinalIgnoreCase))
+			{
+				CollectAddedFilesFromRoot(legacyDir, set);
+			}
+		}
+		catch
+		{
+		}
+		return set;
+	}
+
+	private static void CollectAddedFilesFromRoot(string root, HashSet<string> set)
+	{
+		if (string.IsNullOrEmpty(root) || !Directory.Exists(root))
+		{
+			return;
+		}
+		try
+		{
+			foreach (string txt in Directory.EnumerateFiles(root, "added_files.txt", SearchOption.AllDirectories))
+			{
+				try
+				{
+					foreach (string line in File.ReadLines(txt))
+					{
+						string item = line.Trim();
+						if (item.Length == 0)
+						{
+							continue;
+						}
+						try
+						{
+							set.Add(Path.GetFullPath(item));
+						}
+						catch
+						{
+							set.Add(item);
+						}
+					}
+				}
+				catch
+				{
+				}
 			}
 		}
 		catch
@@ -876,6 +943,52 @@ public class FilePatcher
 		{
 		}
 		return hashSet;
+	}
+
+	/// <summary>判断备份文件是否就是我们自己安装的 MFG 补丁（用于处理“未还原就重复安装”留下的旧补丁备份）。</summary>
+	private static bool BackupMatchesBundledMfgPatch(string backupFilePath, string originalPath)
+	{
+		try
+		{
+			string fileName = Path.GetFileName(originalPath);
+			string mfgDir = GetPatchDir("40系原生多帧生成");
+			string? source = null;
+			if (fileName.Equals("version.dll", StringComparison.OrdinalIgnoreCase))
+			{
+				source = Path.Combine(mfgDir, "version.dll");
+			}
+			else if (fileName.Equals("nvngx_dlssg.dll", StringComparison.OrdinalIgnoreCase))
+			{
+				source = Path.Combine(mfgDir, "nvngx_dlssg.dll");
+			}
+			else if (fileName.Equals("nvngx_dlss.dll", StringComparison.OrdinalIgnoreCase))
+			{
+				source = ResolvePatchFile(Path.Combine(mfgDir, "排错"), "nvngx_dlss.dll");
+			}
+			else if (fileName.Equals("dinput8.dll", StringComparison.OrdinalIgnoreCase))
+			{
+				source = Path.Combine(GetPatchDir("RE框架"), "dinput8.dll");
+			}
+			else if (originalPath.Contains("RTXMFG-Streamline", StringComparison.OrdinalIgnoreCase))
+			{
+				source = Path.Combine(mfgDir, "RTXMFG-Streamline", fileName);
+			}
+			if (source == null || !File.Exists(source) || !File.Exists(backupFilePath))
+			{
+				return false;
+			}
+			if (new FileInfo(source).Length != new FileInfo(backupFilePath).Length)
+			{
+				return false;
+			}
+			using FileStream s1 = File.OpenRead(source);
+			using FileStream s2 = File.OpenRead(backupFilePath);
+			return SHA256.HashData(s1).AsSpan().SequenceEqual(SHA256.HashData(s2));
+		}
+		catch
+		{
+			return false;
+		}
 	}
 
 	private static bool IsAddedPatchFile(string fileName)
@@ -1287,6 +1400,63 @@ private static string? FindNvngxDlss(string gamePath, string exeDir, bool skipEx
 		}
 	}
 
+	/// <summary>只部署 MFGUnlocker 代理 DLL（重命名为 version.dll），原生支持多帧生成的游戏只需要这一个文件。</summary>
+	private static void InstallMfgProxyDll(string exeDir, string backupDir)
+	{
+		string versionPath = Path.Combine(exeDir, "version.dll");
+		bool versionExists = File.Exists(versionPath);
+		if (versionExists)
+		{
+			BackupFile(versionPath, backupDir);
+		}
+		File.Copy(Path.Combine(GetPatchDir("40系原生多帧生成"), "version.dll"), versionPath, overwrite: true);
+		if (!versionExists)
+		{
+			RecordAddedFile(backupDir, versionPath);
+		}
+	}
+
+	/// <summary>判断当前 NVIDIA 驱动版本是否不低于指定值（如 62124 表示 621.24）；读不到时按新驱动处理。</summary>
+	private static bool IsNvidiaDriverAtLeast(int minimumVersion)
+	{
+		try
+		{
+			using var baseKey = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(
+				@"SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}");
+			if (baseKey == null)
+			{
+				return true;
+			}
+			foreach (string subName in baseKey.GetSubKeyNames())
+			{
+				if (subName.Length == 0 || subName.Any(c => c < '0' || c > '9'))
+				{
+					continue;
+				}
+				using var subKey = baseKey.OpenSubKey(subName);
+				string desc = subKey?.GetValue("DriverDesc") as string ?? "";
+				if (!desc.Contains("NVIDIA", StringComparison.OrdinalIgnoreCase))
+				{
+					continue;
+				}
+				string driverVersion = subKey?.GetValue("DriverVersion") as string ?? "";
+				string[] parts = driverVersion.Split('.');
+				if (parts.Length >= 4 && parts[2].Length >= 1 && parts[3].Length == 4)
+				{
+					string digits = parts[2].Substring(parts[2].Length - 1) + parts[3];
+					if (int.TryParse(digits, out int nvidiaVersion))
+					{
+						return nvidiaVersion >= minimumVersion;
+					}
+				}
+			}
+		}
+		catch
+		{
+		}
+		return true;
+	}
+
 	public static bool InstallAdvancedFrameGen(GameInfo game)
 	{
 		try
@@ -1296,76 +1466,147 @@ private static string? FindNvngxDlss(string gamePath, string exeDir, bool skipEx
 			string gamePath = ((!string.IsNullOrEmpty(game.GamePath) && Directory.Exists(game.GamePath)) ? game.GamePath : exeDir);
 			string backupDir = GetBackupDir(game, "FrameGen_Advanced", true);
 
-			// 1. 替换 nvngx_dlssg.dll
-			string dlssgPath = FindNvngxDlssg(gamePath, exeDir);
-			string dlssgSource = Path.Combine(GetPatchDir("40系原生多帧生成"), "nvngx_dlssg.dll");
-			if (dlssgPath != null)
+			// 原生支持多帧生成的游戏：MFGUnlocker 1.8.1 只需要放一个 DLL（重命名为 version.dll）
+			bool isNativeFrameGen = game.SupportsFrameGen || GameScanner.CheckNativeFrameGenSupport(gamePath, exeDir, GetAddedPatchFiles(gamePath, exeDir));
+			if (isNativeFrameGen)
 			{
-				BackupFile(dlssgPath, backupDir, gamePath);
-				File.Copy(dlssgSource, dlssgPath, overwrite: true);
-			}
-			else
-			{
-				string dlssgExePath = Path.Combine(exeDir, "nvngx_dlssg.dll");
-				bool dlssgExists = File.Exists(dlssgExePath);
-				File.Copy(dlssgSource, dlssgExePath, overwrite: true);
-				if (!dlssgExists)
-				{
-					RecordAddedFile(backupDir, dlssgExePath);
-				}
+				InstallMfgProxyDll(exeDir, backupDir);
+				game.FrameGenEnabled = true;
+				game.FrameGenMode = "高级模式";
+				return true;
 			}
 
-			// 2. 替换 nvngx_dlss.dll
-			string dlssPath = FindNvngxDlss(gamePath, exeDir, skipExeDirFirst: game.Dlss5Enabled);
-			string dlssSource = ResolvePatchFile(GetPatchDir("40系原生多帧生成\\排错"), "nvngx_dlss.dll");
-			bool skipDlss = false;
-			if (game.Dlss5Enabled)
-			{
-				if (dlssPath != null && Path.GetDirectoryName(dlssPath)?.Equals(exeDir, StringComparison.OrdinalIgnoreCase) == true)
-				{
-					skipDlss = true;
-				}
-				else if (dlssPath == null)
-				{
-					skipDlss = true;
-				}
-			}
-			if (!skipDlss && dlssPath != null)
-			{
-				BackupFile(dlssPath, backupDir, gamePath);
-				File.Copy(dlssSource, dlssPath, overwrite: true);
-			}
-			else if (!skipDlss)
-			{
-				string dlssExePath = Path.Combine(exeDir, "nvngx_dlss.dll");
-				bool dlssExists = File.Exists(dlssExePath);
-				File.Copy(dlssSource, dlssExePath, overwrite: true);
-				if (!dlssExists)
-				{
-					RecordAddedFile(backupDir, dlssExePath);
-				}
-			}
+			// 只支持 DLSS 或不支持 DLSS 的游戏：严格按 MFGUnlocker 1.8.1 官方包结构安装。
+			// 官方包只有 MFGUnlocker.dll（version.dll）和 RTXMFG-Streamline（sl.interposer.dll）；
+			// 不再往游戏目录写入或覆盖 nvngx_dlssg.dll / nvngx_dlss.dll（旧版 1.7.x 的做法）：
+			// 只支持 DLSS 的游戏本身已有原生 DLSS 模型，被旧版工具覆盖后再加载私有 Streamline 会冲突崩溃。
+			// 1) 新增 version.dll（MFGUnlocker v1.8.1）
+			InstallMfgProxyDll(exeDir, backupDir);
 
-			// 3. 新增 version.dll（MFGUnlocker v1.7.3）
-			string versionPath = Path.Combine(exeDir, "version.dll");
-			bool versionExists = File.Exists(versionPath);
-			if (versionExists)
-			{
-				BackupFile(versionPath, backupDir);
-			}
-			File.Copy(Path.Combine(GetPatchDir("40系原生多帧生成"), "version.dll"), versionPath, overwrite: true);
-			if (!versionExists)
-			{
-				RecordAddedFile(backupDir, versionPath);
-			}
-
-			// 4. 新增 MFGUnlocker 配置文件（快捷键已设置为HOME键）
+			// 2) 新增 MFGUnlocker 配置文件（快捷键已设置为HOME键）
 			string uiIniPath = Path.Combine(exeDir, "RTX40MFG-UI.ini");
 			bool uiIniExists = File.Exists(uiIniPath);
 			if (!uiIniExists)
 			{
 				File.Copy(Path.Combine(GetPatchDir("40系原生多帧生成"), "RTX40MFG-UI.ini"), uiIniPath, overwrite: true);
 				RecordAddedFile(backupDir, uiIniPath);
+			}
+
+			// 3) 部署 RTXMFG-Streamline 场景流目录。
+			// 所有没有原生多帧生成的游戏（包括只支持 DLSS 的游戏）在 MFGUnlocker 1.8.1 里都会启用 scene feed，
+			// 缺少该目录会提示「RTXMFG-Streamline 文件夹不见了」，所以这里统一部署。
+			// 驱动 >= 621.24 时模型由 NVIDIA 驱动提供；旧驱动按官方说明把模型放进 RTXMFG-Streamline 目录，
+			// 不再放到游戏 exe 旁边。
+			string mfgPatchDir = GetPatchDir("40系原生多帧生成");
+			string streamlineSource = Path.Combine(mfgPatchDir, "RTXMFG-Streamline");
+			if (Directory.Exists(streamlineSource))
+			{
+				string streamlineDest = Path.Combine(exeDir, "RTXMFG-Streamline");
+				CopyDirectory(streamlineSource, streamlineDest, true, false, backupDir, gamePath);
+				if (!IsNvidiaDriverAtLeast(62124))
+				{
+					try
+					{
+						string legacyDlssg = Path.Combine(mfgPatchDir, "nvngx_dlssg.dll");
+						string legacyDlss = ResolvePatchFile(Path.Combine(mfgPatchDir, "排错"), "nvngx_dlss.dll");
+						if (File.Exists(legacyDlssg))
+						{
+							string dst = Path.Combine(streamlineDest, "nvngx_dlssg.dll");
+							bool exists = File.Exists(dst);
+							if (exists) BackupFile(dst, backupDir, gamePath);
+							File.Copy(legacyDlssg, dst, overwrite: true);
+							if (!exists) RecordAddedFile(backupDir, dst);
+						}
+						if (File.Exists(legacyDlss))
+						{
+							string dst = Path.Combine(streamlineDest, "nvngx_dlss.dll");
+							bool exists = File.Exists(dst);
+							if (exists) BackupFile(dst, backupDir, gamePath);
+							File.Copy(legacyDlss, dst, overwrite: true);
+							if (!exists) RecordAddedFile(backupDir, dst);
+						}
+					}
+					catch
+					{
+					}
+				}
+			}
+
+			// 4) 清理旧版 1.77.x 在 exe 目录写入/覆盖的 MFG 模型文件，避免升级覆盖安装后残留冲突：
+			// 若旧备份里有被替换的游戏原文件，先还原原文件；若只是旧工具新增的，则直接删除。
+			try
+			{
+				string[] legacyNames = new[] { "nvngx_dlssg.dll", "nvngx_dlss.dll" };
+				HashSet<string> legacyAddedFiles = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+				try
+				{
+					if (Directory.Exists(BackupBaseDir))
+					{
+						foreach (string txt in Directory.EnumerateFiles(BackupBaseDir, "added_files.txt", SearchOption.AllDirectories))
+						{
+							foreach (string line in File.ReadAllLines(txt))
+							{
+								string trimmed = line.Trim();
+								if (trimmed.Length > 0 && legacyNames.Any(n => Path.GetFileName(trimmed).Equals(n, StringComparison.OrdinalIgnoreCase)))
+								{
+									legacyAddedFiles.Add(trimmed);
+								}
+							}
+						}
+						foreach (string manifest in Directory.EnumerateFiles(BackupBaseDir, "backup_manifest.txt", SearchOption.AllDirectories))
+						{
+							if (!manifest.Contains("FrameGen", StringComparison.OrdinalIgnoreCase))
+							{
+								continue;
+							}
+							string backupRoot = Path.GetDirectoryName(manifest) ?? "";
+							foreach (string line in File.ReadAllLines(manifest))
+							{
+								string[] parts = line.Split('|', 2);
+								if (parts.Length != 2)
+								{
+									continue;
+								}
+								string fileName = Path.GetFileName(parts[1]);
+								if (!legacyNames.Any(n => fileName.Equals(n, StringComparison.OrdinalIgnoreCase)))
+								{
+									continue;
+								}
+								string originalPath = parts[1];
+								if (!Path.GetDirectoryName(originalPath)?.Equals(exeDir, StringComparison.OrdinalIgnoreCase) == true)
+								{
+									continue;
+								}
+								string backupFile = Path.Combine(backupRoot, parts[0]);
+								if (!File.Exists(backupFile) || BackupMatchesBundledMfgPatch(backupFile, originalPath))
+								{
+									continue;
+								}
+								File.Copy(backupFile, originalPath, overwrite: true);
+								legacyAddedFiles.Remove(originalPath);
+							}
+						}
+					}
+				}
+				catch
+				{
+				}
+				foreach (string addedPath in legacyAddedFiles)
+				{
+					try
+					{
+						if (Path.GetDirectoryName(addedPath)?.Equals(exeDir, StringComparison.OrdinalIgnoreCase) == true && File.Exists(addedPath))
+						{
+							File.Delete(addedPath);
+						}
+					}
+					catch
+					{
+					}
+				}
+			}
+			catch
+			{
 			}
 
 			// 5. RE引擎游戏自动适配：检测到re_chunk_000.pak就额外安装RE框架dinput8.dll绕过完整性检查
@@ -1397,10 +1638,15 @@ private static string? FindNvngxDlss(string gamePath, string exeDir, bool skipEx
 					{
 						var fileName = Path.GetFileName(addedFile);
 						// 同步我们安装的所有补丁文件
-						if (fileName is "nvngx_dlssg.dll" or "nvngx_dlss.dll" or "version.dll" or "RTX40MFG-UI.ini" or "dinput8.dll")
+						if (fileName is "version.dll" or "RTX40MFG-UI.ini" or "dinput8.dll")
 						{
 							File.Copy(addedFile, Path.Combine(yanYunOtherDir, fileName), overwrite: true);
 						}
+					}
+					string yanYunStreamline = Path.Combine(exeDir, "RTXMFG-Streamline");
+					if (Directory.Exists(yanYunStreamline))
+					{
+						CopyDirectory(yanYunStreamline, Path.Combine(yanYunOtherDir, "RTXMFG-Streamline"), true);
 					}
 				}
 			}
@@ -2496,45 +2742,27 @@ private static string? FindNvngxDlss(string gamePath, string exeDir, bool skipEx
 			List<string> allGameBackupDirs = new List<string>();
 			if (Directory.Exists(BackupBaseDir))
 			{
-				// 收集所有匹配的备份目录
-				List<string> matchedDirs = new List<string>();
+				// 收集所有匹配的多帧生成备份目录，并按版本从旧到新处理。
+				// 如果之前没有还原就重复安装（会产生 V2、V3…），只处理最新一份会漏掉旧安装登记的新增文件，
+				// 还会把旧补丁当成“原文件”还原回去，导致还原后补丁仍然残留。
+				List<(string Dir, int Ver)> matchedDirs = new List<(string, int)>();
 				foreach (string bd in Directory.GetDirectories(BackupBaseDir))
 				{
 					string bdName = Path.GetFileName(bd);
 					if ((bdName.Equals(game.Name, StringComparison.OrdinalIgnoreCase) || bdName.StartsWith(game.Name + "V", StringComparison.OrdinalIgnoreCase) || bdName.StartsWith(game.Name + "v", StringComparison.OrdinalIgnoreCase)) && !bdName.StartsWith(game.Name + " DLSS5", StringComparison.OrdinalIgnoreCase))
 					{
-						matchedDirs.Add(bd);
+						int ver = 1;
+						if (!bdName.Equals(game.Name, StringComparison.OrdinalIgnoreCase))
+						{
+							string verStr = bdName.Substring(game.Name.Length).TrimStart("Vv".ToCharArray());
+							int.TryParse(verStr, out ver);
+						}
+						matchedDirs.Add((bd, ver));
 					}
 				}
-				// 只保留最新的备份目录（版本号最大的）
-				if (matchedDirs.Count > 0)
+				foreach (var match in matchedDirs.OrderBy(m => m.Ver))
 				{
-					string latestDir = matchedDirs[0];
-					int latestVersion = 0;
-					foreach (string d in matchedDirs)
-					{
-						string dName = Path.GetFileName(d);
-						int ver = 0;
-						if (dName.Equals(game.Name, StringComparison.OrdinalIgnoreCase))
-						{
-							ver = 1;
-						}
-						else
-						{
-							string verStr = dName.Substring(game.Name.Length).TrimStart("Vv".ToCharArray());
-							if (int.TryParse(verStr, out int v))
-							{
-								ver = v;
-							}
-						}
-						if (ver > latestVersion)
-						{
-							latestVersion = ver;
-							latestDir = d;
-						}
-					}
-					allGameBackupDirs.Add(latestDir);
-
+					allGameBackupDirs.Add(match.Dir);
 				}
 			}
 			new List<string>();
@@ -2607,11 +2835,14 @@ private static string? FindNvngxDlss(string gamePath, string exeDir, bool skipEx
 					{
 						// 精细化还原：当DLSS5还在使用时，只删除多帧生成特有的文件，不删除共用文件
 						string item5FileName = Path.GetFileName(item5);
+						string item5DirPath = Path.GetDirectoryName(item5) ?? "";
+						bool isInMfgOwnedDir = item5DirPath.Contains("RTXMFG-Streamline", StringComparison.OrdinalIgnoreCase)
+							|| item5DirPath.Contains("MFG-Unlocker", StringComparison.OrdinalIgnoreCase);
 						bool shouldDeleteFG = true;
 						if (game.Dlss5Enabled)
 						{
 							// DLSS5还在使用时，只删除多帧生成特有的文件
-							shouldDeleteFG = IsFrameGenSpecificFile(item5FileName);
+							shouldDeleteFG = IsFrameGenSpecificFile(item5FileName) || isInMfgOwnedDir;
 							// version.dll和version.ini无论有没有修改配置名都得删除
 							if (item5FileName.Equals("version.dll", StringComparison.OrdinalIgnoreCase) || item5FileName.Equals("version.ini", StringComparison.OrdinalIgnoreCase))
 							{
@@ -2668,6 +2899,17 @@ try
         }
         catch { }
     }
+    // MFGUnlocker 1.8.1 运行后在 exe 旁生成的设置/日志目录
+    try
+    {
+        string mfgDataDir = Path.Combine(exeDir, "MFG-Unlocker");
+        if (Directory.Exists(mfgDataDir))
+        {
+            Directory.Delete(mfgDataDir, recursive: true);
+            num2++;
+        }
+    }
+    catch { }
 }
 catch { }
 // 清理 SM86 方案（dlssg_for_sm86）的补丁目录与配置：added_files 只删文件，这里连目录一起清掉
@@ -2711,6 +2953,8 @@ try
 }
 catch { }
 // 还原被替换的文件（根据backup_manifest.txt记录精准还原，支持子目录备份）
+				// 按备份从旧到新处理：第一次被替换前的备份才是真正的原文件；同时跳过属于本工具旧补丁的“备份”。
+				HashSet<string> restoredOriginalPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 				foreach (string gameBackupDir3 in allGameBackupDirs)
 				{
 					if (Directory.Exists(gameBackupDir3))
@@ -2732,22 +2976,33 @@ catch { }
 											string relativePath = parts[0];
 											string originalPath = parts[1];
 											string backupFilePath = Path.Combine(frameGenDir, relativePath);
-								// 精细化还原：当DLSS5还在使用时，只还原多帧生成特有的被替换文件，不还原共用文件
-								string restoreFileName = Path.GetFileName(originalPath);
-								bool shouldRestoreFG = true;
-								if (game.Dlss5Enabled)
-								{
-									// DLSS5还在使用时，只还原多帧生成特有的被替换文件
-									// dlssg必须还原
-									bool isDlssgRestore = restoreFileName.Equals("nvngx_dlssg.dll", StringComparison.OrdinalIgnoreCase);
-									// dlss只有不在exe目录下才还原（在exe目录下留给DLSS5处理）
-									bool isDlssRestoreFG = restoreFileName.Equals("nvngx_dlss.dll", StringComparison.OrdinalIgnoreCase);
-									bool isDlssInExeDirFG = isDlssRestoreFG && Path.GetDirectoryName(originalPath)?.Equals(exeDir, StringComparison.OrdinalIgnoreCase) == true;
-									// 排错补丁必须还原
-									bool isSlPatchRestore = restoreFileName.StartsWith("sl.", StringComparison.OrdinalIgnoreCase);
-									shouldRestoreFG = isDlssgRestore || (isDlssRestoreFG && !isDlssInExeDirFG) || isSlPatchRestore;
-								}
-								if (File.Exists(backupFilePath) && !originalPath.Contains(BackupBaseDir) && shouldRestoreFG)
+											if (restoredOriginalPaths.Contains(originalPath))
+											{
+												continue;
+											}
+											// 之前已经安装过且没有还原时，再次安装会把旧补丁备份下来当作“原文件”。
+											// 如果这个备份内容正是我们自带的补丁，就说明它是旧补丁而不是游戏原文件，继续走删除逻辑。
+											if (hashSet3.Contains(originalPath) && BackupMatchesBundledMfgPatch(backupFilePath, originalPath))
+											{
+												continue;
+											}
+											restoredOriginalPaths.Add(originalPath);
+											// 精细化还原：当DLSS5还在使用时，只还原多帧生成特有的被替换文件，不还原共用文件
+											string restoreFileName = Path.GetFileName(originalPath);
+											bool shouldRestoreFG = true;
+											if (game.Dlss5Enabled)
+											{
+												// DLSS5还在使用时，只还原多帧生成特有的被替换文件
+												// dlssg必须还原
+												bool isDlssgRestore = restoreFileName.Equals("nvngx_dlssg.dll", StringComparison.OrdinalIgnoreCase);
+												// dlss只有不在exe目录下才还原（在exe目录下留给DLSS5处理）
+												bool isDlssRestoreFG = restoreFileName.Equals("nvngx_dlss.dll", StringComparison.OrdinalIgnoreCase);
+												bool isDlssInExeDirFG = isDlssRestoreFG && Path.GetDirectoryName(originalPath)?.Equals(exeDir, StringComparison.OrdinalIgnoreCase) == true;
+												// 排错补丁必须还原
+												bool isSlPatchRestore = restoreFileName.StartsWith("sl.", StringComparison.OrdinalIgnoreCase);
+												shouldRestoreFG = isDlssgRestore || (isDlssRestoreFG && !isDlssInExeDirFG) || isSlPatchRestore;
+											}
+											if (File.Exists(backupFilePath) && !originalPath.Contains(BackupBaseDir) && shouldRestoreFG)
 											{
 												string directoryName = Path.GetDirectoryName(originalPath);
 												if (!string.IsNullOrEmpty(directoryName) && !Directory.Exists(directoryName))
@@ -2766,16 +3021,27 @@ catch { }
 						}
 					}
 				}
-			foreach (string item6 in hashSet4)
+			foreach (string item6 in hashSet4.OrderByDescending(p => p.Length))
 			{
 				try
 				{
-					// 不删除任何目录！防止误删游戏原生目录（Engine等）里的原有文件
-					// 最多留下空目录，不影响游戏运行，安全第一
-					// if (Directory.Exists(item6) && !item6.Contains(BackupBaseDir) && !skipDeleteDirFG && !isGameNativeDir)
-					// {
-					//     Directory.Delete(item6, recursive: true);
-					// }
+					// 只清理安装时登记为新增的目录：
+				// RTXMFG-Streamline / MFG-Unlocker 是本工具 MFG 方案专用目录，登记为新增时整目录清理（避免里面的许可文件残留）；
+				// 其它目录只在已经为空时删除，避免误删游戏原生目录或其它功能仍在使用的文件。
+				string item6DirName = Path.GetFileName(item6.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
+				bool isMfgOwnedDir = item6DirName.Equals("RTXMFG-Streamline", StringComparison.OrdinalIgnoreCase)
+					|| item6DirName.Equals("MFG-Unlocker", StringComparison.OrdinalIgnoreCase);
+				if (Directory.Exists(item6) && !item6.Contains(BackupBaseDir))
+				{
+					if (isMfgOwnedDir)
+					{
+						Directory.Delete(item6, recursive: true);
+					}
+					else if (Directory.GetFileSystemEntries(item6).Length == 0)
+					{
+						Directory.Delete(item6, recursive: false);
+					}
+				}
 				}
 				catch
 				{
@@ -2862,6 +3128,10 @@ catch { }
 						var filePath = Path.Combine(yanYunOtherDir, file);
 						if (File.Exists(filePath)) File.Delete(filePath);
 					}
+					string yanYunStreamline = Path.Combine(yanYunOtherDir, "RTXMFG-Streamline");
+					if (Directory.Exists(yanYunStreamline)) Directory.Delete(yanYunStreamline, recursive: true);
+					string yanYunMfgData = Path.Combine(yanYunOtherDir, "MFG-Unlocker");
+					if (Directory.Exists(yanYunMfgData)) Directory.Delete(yanYunMfgData, recursive: true);
 				}
 			}
 			catch { }
@@ -3451,7 +3721,7 @@ if (flag2 && IsAddedPatchFile(fileName2) && !skipDeleteDLSS5Restore && !skipShar
 			// 后方还原检查：只删除安装时记录为“新增目录”的空目录。
 			// Fonts、runtime、host64 等目录在不少游戏里本来就是原生的，未记录的一律保留，
 			// 绝不能整目录递归删除，否则会破坏游戏本体。
-			string[] residualDirsToCheck = new string[] { "reshade-shaders", "Fonts", "host64", "runtime" };
+			string[] residualDirsToCheck = new string[] { "reshade-shaders", "Fonts", "host64", "runtime", "RTXMFG-Streamline" };
 			foreach (string dirName in residualDirsToCheck)
 			{
 				try
@@ -3459,7 +3729,12 @@ if (flag2 && IsAddedPatchFile(fileName2) && !skipDeleteDLSS5Restore && !skipShar
 					string dirPath = Path.Combine(exeDir, dirName);
 					if (!Directory.Exists(dirPath)) continue;
 					if (!addedDirs.Contains(dirPath)) continue;
-					if (Directory.GetFileSystemEntries(dirPath).Length == 0)
+					if (dirName.Equals("RTXMFG-Streamline", StringComparison.OrdinalIgnoreCase)
+						|| dirName.Equals("MFG-Unlocker", StringComparison.OrdinalIgnoreCase))
+					{
+						if (Directory.Exists(dirPath)) Directory.Delete(dirPath, recursive: true);
+					}
+					else if (Directory.GetFileSystemEntries(dirPath).Length == 0)
 					{
 						Directory.Delete(dirPath, recursive: false);
 					}

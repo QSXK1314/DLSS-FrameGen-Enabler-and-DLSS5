@@ -8,18 +8,64 @@
 
 | 通道 / Channel | 版本 | 安装包 | 大小 | 下载 |
 | --- | --- | --- | --- | --- |
-| 测试版 / Beta | V1.77.1 | `DFGE-V1.77.1.Beta.zip` | 1.97 GB | [下载](https://github.com/QSXK1314/DLSS-FrameGen-Enabler-and-DLSS5/releases/download/V1.77.1-beta/DFGE-V1.77.1.Beta.zip) |
+| 测试版 / Beta | V1.77.6 | `DFGE-V1.77.6.Beta.zip` | 待测 | 待发布 |
 | 稳定版 / Stable | V1.57 | `DFGE-V1.57.zip` | 1.97 GB | [下载](https://github.com/QSXK1314/DLSS-FrameGen-Enabler-and-DLSS5/releases/download/V1.57/DFGE-V1.57.zip) |
 
 - 官网 / Website：https://qsxk1314.github.io/DLSS-FrameGen-Enabler-and-DLSS5/
 - 全部版本 / All releases：https://github.com/QSXK1314/DLSS-FrameGen-Enabler-and-DLSS5/releases
-- 校验值 / Checksum：`DFGE-V1.77.1.Beta.zip` SHA-256 `3017cb08698291837635acbc54f6c4a61a48eae6416b022376b0a86eede70e78`
+- 校验值 / Checksum：`DFGE-V1.77.6.Beta.zip` 发布后更新
 
-- 当前测试版 / Current beta version：**V1.77.1.0**
-- 更新内容版本 / Changelog version：**V1.77.1（V1.77、V1.76、V1.75、V1.65 更新内容 + V1.63.2 历史）**
+- 当前测试版 / Current beta version：**V1.77.6.0**
+- 更新内容版本 / Changelog version：**V1.77.6（V1.77.5、V1.77.4、V1.77.3、V1.77.2、V1.77.1、V1.77、V1.76、V1.75、V1.65 更新内容 + V1.63.2 历史）**
 - 测试版源码分支 / Beta source branch：`beta`
 - 稳定版源码分支 / Stable source branch：`master`
 - 当前为测试版，功能和界面仍可能调整。
+
+## V1.77.6 更新内容 / V1.77.6 Changelog
+
+1. **修复只支持 DLSS 的游戏提示缺少 `RTXMFG-Streamline`**
+   MFGUnlocker 1.8.1 会在所有没有原生多帧生成的游戏里启动场景流（scene feed），只支持 DLSS 的游戏同样需要 `RTXMFG-Streamline`。现在所有无原生多帧生成的游戏都会统一部署该目录，不再出现「MFG Unlocker 自带的 RTXMFG-Streamline 文件夹不见了」的提示。
+
+2. **修复加上 `RTXMFG-Streamline` 后崩溃**
+   安装逻辑改为严格遵循 MFGUnlocker 1.8.1 官方包结构：`version.dll` + `RTXMFG-Streamline` + `RTX40MFG-UI.ini`，不再向游戏目录写入或覆盖 `nvngx_dlss.dll`、`nvngx_dlssg.dll`（那是旧版 1.7.x 的部署方式，会覆盖游戏原生 DLSS 模型并与私有 Streamline 冲突）。模型由 NVIDIA 621.24+ 驱动提供；旧驱动按官方说明把模型放进 `RTXMFG-Streamline` 目录内。覆盖升级时还会自动还原或清理旧版留在 exe 目录的 MFG 模型文件。测试版版本号提升到 V1.77.6.0。
+
+## V1.77.5 更新内容 / V1.77.5 Changelog
+
+1. **修复只支持 DLSS 的游戏开启 MFG 后崩溃**
+   MFGUnlocker 官方将 `RTXMFG-Streamline` 标注为「Only for games without DLSS」，因为带 DLSS 的游戏本身已带 `sl.interposer.dll`，再放一份会冲突导致进游戏崩溃。现在只给完全没有原生 DLSS 的游戏部署该目录；仅支持 DLSS（或原生支持多帧生成）的游戏不再复制它，沿用游戏自带的 Streamline。
+
+2. **修复新版 MFG 还原残留**
+   还原现在会处理该游戏全部 FrameGen 备份记录（包括未还原就重复安装产生的 V2/V3 备份），不再只看最新一份；会删除所有登记为新增的补丁文件，并清理 `RTXMFG-Streamline`、`MFG-Unlocker` 目录及运行日志，同时按最早的原始备份正确恢复被替换的游戏文件。测试版版本号提升到 V1.77.5.0。
+
+## V1.77.4 更新内容 / V1.77.4 Changelog
+
+1. **非原生多帧生成游戏仅允许 MFG 方案**
+   只支持 DLSS 或不支持 DLSS 的游戏，点击「多帧生成」后直接进入 MFG 方案确认，不再提供经典模式和 SM86 方案；原生支持多帧生成的游戏仍保留经典 / MFG / SM86 选择。
+
+2. **MFG 安装内容按能力分流**
+   原生支持多帧生成的游戏只安装一个 MFGUnlocker 代理 DLL（重命名为 `version.dll`）；只支持 DLSS 或不支持 DLSS 的游戏安装 MFG 1.8.1 全部文件：`nvngx_dlssg.dll`、`nvngx_dlss.dll`、`version.dll`、`RTX40MFG-UI.ini`、`RTXMFG-Streamline` 目录，RE 引擎游戏另加 `dinput8.dll`。测试版版本号提升到 V1.77.4.0。
+
+## V1.77.3 更新内容 / V1.77.3 Changelog
+
+1. **多帧生成按钮开放全游戏**
+   「多帧生成」按钮不再按原生 DLSS / 帧生成检测结果置灰，所有游戏都可以点击安装；右键菜单「一键开启多帧生成」同步开放。没有原生 DLSS 的游戏在安装窗口中会提示选择「高级模式」→「MFG 方案」。
+
+2. **封面原生支持标签**
+   大图模式游戏封面左上角新增绿色标签：原生支持多帧生成显示「多帧生成」，仅原生支持 DLSS 显示「DLSS」，没有原生支持的游戏不显示标签。检测会排除本工具备份中记录的新增补丁文件，避免把自己装进去的 `nvngx_dlss.dll` / `nvngx_dlssg.dll` 误判为原生支持；旧存档首次启动时自动重新识别一次。
+
+3. **MFG 方案同步 1.8.1 与场景流**
+   `Patches\40系原生多帧生成\version.dll` 更新为 MFG-Unlocker 1.8.1；安装 MFG 方案时，若游戏没有原生 DLSS，会自动把 `RTXMFG-Streamline` 部署到 exe 同目录并纳入备份 / 还原清单，让无 DLSS 游戏也能使用多帧生成和 DLSS。测试版版本号提升到 V1.77.3.0。
+
+## V1.77.2 更新内容 / V1.77.2 Changelog
+
+1. **HSF 0.13 简体中文**
+   基于官方 0.13 源码重新编译 32/64 位简体中文 addon：新增 Reflex 2 Frame Warp（BETA，仅 DX12，需自行放入 NVIDIA `nvngx_latewarp.dll`）、实验性 OpenGL 桥接、安全尝试 / 全部开关（ALL SWITCHES）崩溃保护、XeMFG 张量核心 / 着色器选择与自动切换、迷你叠加层（MINI）、HSF Monitor、文件版本信息，并修复自带 Streamline 游戏的回退、DX11 取帧和 Vulkan/OpenGL 深度保持。`Original` 同步为官方 0.13 英文原版，`HSF_streamline` 更新新版 helper 并新增 `hsf-monitor.exe`，许可文件同步更新。
+
+2. **MFG-Unlocker 1.8.1**
+   升级到 1.8.1：无 DLSS 游戏获得场景流（Vulkan 最高 6x / XeMFG、2D 游戏、辐射 4 / 艾尔登法环 / Unreal Engine / Unity 支持）；RTX 30/20 在 ReShade 及其他帧生成器旁可突破 2x，倍数列表统一显示 2x–6x；修复菜单位置、SR 预设、启动等待、OptiScaler 兼容与退出崩溃等问题。内置 `Only for games without DLSS` 资源，安装 MFG-Unlocker 时会把 `RTXMFG-Streamline` 放到 mod 同目录。
+
+3. **版本号与许可**
+   `HsfService` 版本号更新为 0.13，`FilePatcher.CurrentMfgVersion` 更新为 1.8.1；同步 MFG-Unlocker 1.8.1 的 LICENSE / NOTICE；测试版版本号提升到 V1.77.2.0。
 
 ## V1.77.1 更新内容 / V1.77.1 Changelog
 
