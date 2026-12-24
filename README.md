@@ -4,22 +4,39 @@
 
 ## 下载 / Download
 
-测试版 V1.80 为**基于 V1.77.1 完整包的增量更新包**，需要先安装 V1.77.1 完整包再覆盖；稳定版仍为完整包，解压即用。两个通道的文件各自独立，不要互相覆盖。
+测试版 V1.81 为**基于 V1.77.1 完整包的增量更新包**，需要先安装 V1.77.1 完整包再覆盖；稳定版仍为完整包，解压即用。两个通道的文件各自独立，不要互相覆盖。
 
 | 通道 / Channel | 版本 | 安装包 | 大小 | 下载 |
 | --- | --- | --- | --- | --- |
-| 测试版 / Beta | V1.80 | `DFGE-V1.80.Beta.zip`（基于 V1.77.1 增量） | 91.19 MB（基于 V1.77.1 增量） | [下载](https://github.com/QSXK1314/DLSS-FrameGen-Enabler-and-DLSS5/releases/download/V1.80-beta/DFGE-V1.80.Beta.zip) |
+| 测试版 / Beta | V1.81 | `DFGE-V1.81.Beta.zip`（基于 V1.77.1 增量） | 91.19 MB（基于 V1.77.1 增量） | [下载](https://github.com/QSXK1314/DLSS-FrameGen-Enabler-and-DLSS5/releases/download/V1.81-beta/DFGE-V1.81.Beta.zip) |
 | 稳定版 / Stable | V1.57 | `DFGE-V1.57.zip` | 1.97 GB | [下载](https://github.com/QSXK1314/DLSS-FrameGen-Enabler-and-DLSS5/releases/download/V1.57/DFGE-V1.57.zip) |
 
 - 官网 / Website：https://qsxk1314.github.io/DLSS-FrameGen-Enabler-and-DLSS5/
 - 全部版本 / All releases：https://github.com/QSXK1314/DLSS-FrameGen-Enabler-and-DLSS5/releases
-- 校验值 / Checksum：`DFGE-V1.80.Beta.zip` SHA-256 `D41FA5043DCA29EE9ECE2EC5DEC8EE5E6080E220693DE5126378116FEDC77074`
+- 校验值 / Checksum：`DFGE-V1.81.Beta.zip` SHA-256 `123C0ADB4726B7CE18B20C7A1CA978240CC91E7968BFBF8D71D9DC1A5AFB9158`
 
-- 当前测试版 / Current beta version：**V1.80.0.0**
-- 更新内容版本 / Changelog version：**V1.80（V1.77.1、V1.77、V1.76、V1.75、V1.65 更新内容 + V1.63.2 历史）**
+- 当前测试版 / Current beta version：**V1.81.0.0**
+- 更新内容版本 / Changelog version：**V1.81（V1.80、V1.77.1、V1.77、V1.76、V1.75、V1.65 更新内容 + V1.63.2 历史）**
 - 测试版源码分支 / Beta source branch：`beta`
 - 稳定版源码分支 / Stable source branch：`master`
 - 当前为测试版，功能和界面仍可能调整。
+
+## V1.81 更新内容 / V1.81 Changelog
+
+1. **版本号提升到 V1.81.0.0，整合 V1.80 与 2026-12-24 晚间更新**
+   包含 V1.80 全部内容，以及下载器优化、2077 帧生成选项修复、一键修复显卡选项与巫师3重制版适配。同时提供基于 V1.77.1 完整包的增量更新包（GitHub Release 文件名 `DFGE-V1.81.Beta.zip`）。
+
+2. **下载器优化**
+   GitHub 下载新增多线程分段 Range（最多 6 连接）、镜像探测回退、`.part.meta` 断点续传、单流回退与手动代理设置，并统一做 SHA-256 校验，解决大型更新包下载过慢或中断的问题。
+
+3. **修复《赛博朋克2077》开启 MFG 后游戏内 NVIDIA 帧生成选项消失**
+   2077 现在固定按原生帧生成游戏处理，只部署单个 MFGUnlocker DLL，并按官方兼容表使用 `xinput9_1_0.dll`，不再覆盖 CET 的 `version.dll`；安装时自动清理旧版误装的 `RTXMFG-Streamline` / `RTX40MFG-UI.ini`，并还原被旧版覆盖的 `nvngx_dlssg.dll` / `nvngx_dlss.dll`。MFG 还原也会完整删除 `xinput9_1_0.dll` 等新增代理文件。
+
+4. **新增「一键修复显卡选项」（首批：赛博朋克2077、巫师3重制版）**
+   在游戏卡片右键菜单中选择「一键修复显卡选项」并确认后：自动备份并重置玩家设置文件（2077 为 `UserSettings.json`，巫师3重制版为 `dx12user.settings` 与 `user.settings`，不影响存档）；若存在 DFGE 备份则先还原多帧生成补丁；再把残留的覆盖型 DLL/配置（如 `nvngx.ini`、`nvngx-wrapper.dll`、`dlss-enabler*`、`dlssg_to_fsr3*`、`_nvngx.dll`、`nvapi64-proxy.dll` 以及无备份的 MFG 代理和 `RTXMFG-Streamline` / `MFG-Unlocker`）移入 `backup\显卡选项修复\<游戏>\<时间>`，不误删用户自己的 `version.dll` / `dxgi.dll` / `winmm.dll` 等第三方 Mod 和原生 DLSS 文件。修复后按提示启动游戏一次生成默认设置，退出后重新启动，先开启 DLSS 超分再开启帧生成。
+
+5. **修正《巫师3：狂猎 重制版》识别与 MFG 代理规则**
+   扫描时优先识别 `bin\x64_dx12\witcher3.exe`（重制版 DX12 主程序），只对存在 DX12 主程序的重制版开放一键修复；安装 MFG 时按官方兼容表优先使用 `winmm.dll` 代理，已被占用时依次回退 `version.dll`、`d3d11.dll`，不再误用或覆盖 `version.dll`。
 
 ## V1.80 更新内容 / V1.80 Changelog
 
@@ -40,18 +57,6 @@
 
 6. **HSF LaunchPad 支持导入本地文件**
    点击「安装 LaunchPad」后弹出选择：可继续从 iMMERSE 官方 GitHub 在线下载，也可选择本地文件导入。支持官方 iMMERSE ZIP 压缩包（如 `iMMERSE-main.zip`）或 `MartysMods_LAUNCHPAD.fx`（需保留同级的 `MartysMods` 与 `Textures` 文件夹）；导入前会用 SHA-256 核对全部 LaunchPad 必需文件与官方版本一致，校验通过后自动安装，校验失败则拒绝写入并提示原因。
-
-7. **下载器优化**
-   GitHub 下载新增多线程分段 Range（最多 6 连接）、镜像探测回退、`.part.meta` 断点续传、单流回退与手动代理设置，并统一做 SHA-256 校验，解决大型更新包下载过慢或中断的问题。
-
-8. **修复《赛博朋克2077》开启 MFG 后游戏内 NVIDIA 帧生成选项消失**
-   2077 现在固定按原生帧生成游戏处理，只部署单个 MFGUnlocker DLL，并按官方兼容表使用 `xinput9_1_0.dll`，不再覆盖 CET 的 `version.dll`；安装时自动清理旧版误装的 `RTXMFG-Streamline` / `RTX40MFG-UI.ini`，并还原被旧版覆盖的 `nvngx_dlssg.dll` / `nvngx_dlss.dll`。MFG 还原也会完整删除 `xinput9_1_0.dll` 等新增代理文件。
-
-9. **新增「一键修复显卡选项」（首批：赛博朋克2077、巫师3重制版）**
-   在游戏卡片右键菜单中选择「一键修复显卡选项」并确认后：自动备份并重置玩家设置文件（2077 为 `UserSettings.json`，巫师3重制版为 `dx12user.settings` 与 `user.settings`，不影响存档）；若存在 DFGE 备份则先还原多帧生成补丁；再把残留的覆盖型 DLL/配置（如 `nvngx.ini`、`nvngx-wrapper.dll`、`dlss-enabler*`、`dlssg_to_fsr3*`、`_nvngx.dll`、`nvapi64-proxy.dll` 以及无备份的 MFG 代理和 `RTXMFG-Streamline` / `MFG-Unlocker`）移入 `backup\显卡选项修复\<游戏>\<时间>`，不误删用户自己的 `version.dll` / `dxgi.dll` / `winmm.dll` 等第三方 Mod 和原生 DLSS 文件。修复后按提示启动游戏一次生成默认设置，退出后重新启动，先开启 DLSS 超分再开启帧生成。
-
-10. **修正《巫师3：狂猎 重制版》识别与 MFG 代理规则**
-    扫描时优先识别 `bin\x64_dx12\witcher3.exe`（重制版 DX12 主程序），只对存在 DX12 主程序的重制版开放一键修复；安装 MFG 时按官方兼容表优先使用 `winmm.dll` 代理，已被占用时依次回退 `version.dll`、`d3d11.dll`，不再误用或覆盖 `version.dll`。
 
 ## V1.77.1 更新内容 / V1.77.1 Changelog
 

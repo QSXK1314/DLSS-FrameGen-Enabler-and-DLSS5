@@ -4,7 +4,7 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>多帧生成+DLSS5开启工具</title>
-<link rel="stylesheet" href="app.css?v=1.80.0.0" />
+<link rel="stylesheet" href="app.css?v=1.81.0.0" />
 </head>
 <body>
 <div id="app">
@@ -14,7 +14,7 @@
       <img class="tb-logo" src="app-icon.png" alt="" draggable="false" />
       <div class="tb-text">
         <div class="tb-brand" data-i18n="app.brand">多帧生成+DLSS5开启工具</div>
-        <div class="tb-sub" data-i18n="app.sub">V1.80-Beta</div>
+        <div class="tb-sub" data-i18n="app.sub">V1.81-Beta</div>
       </div>
     </div>
     <div class="tb-right">
@@ -170,6 +170,13 @@
 
       <div id="pageUpdate" class="page-pane hidden">
         <div class="doc-card">
+          <div class="doc-h" data-i18n="update.v181Title">V1.81 更新内容</div>
+          <div class="doc-li" data-i18n="update.v181a1">· 测试版版本号提升到 V1.81.0.0，包含 V1.80 全部更新以及本次（2026-12-24 晚间）更新内容；本版本同时作为「基于 V1.77.1 的增量更新包」目标版本。</div>
+          <div class="doc-li" data-i18n="update.v181a2">· 内置下载升级为多线程分段 Range 下载（最多 6 连接），自动测速 GitHub 与镜像节点并支持失败回退；设置页新增「下载代理」，可填写 HTTP/SOCKS 代理（留空跟随系统代理）；下载完成后按 GitHub 提供的 SHA-256 校验文件，暂停/继续会保留分段进度。</div>
+          <div class="doc-li" data-i18n="update.v181a3">· 修复《赛博朋克2077》开启 MFG 后游戏内 NVIDIA 帧生成选项消失、只剩 AMD FSR 的问题：2077 现在按原生帧生成游戏处理，只部署 MFGUnlocker 单个 DLL，并改用官方兼容表要求的 xinput9_1_0.dll 代理名（不再占用 CET 的 version.dll）；同时会自动清理旧版误装的 RTXMFG-Streamline 场景流包与旧版覆盖过的 nvngx 模型文件。</div>
+          <div class="doc-li" data-i18n="update.v181a4">· 新增「一键修复显卡选项」（首批支持《赛博朋克2077》与《巫师3：狂猎 重制版》）：在游戏卡片右键菜单选择即可自动备份并重置玩家设置文件、还原 DFGE 补丁并移走残留的覆盖 DLL，不影响存档。同时修正《巫师3：狂猎 重制版》的识别与代理规则：优先使用 bin\x64_dx12\witcher3.exe，并按官方兼容表优先使用 winmm.dll 代理，不再误装到 DX11 目录或与 version.dll 冲突。</div>
+        </div>
+        <div class="doc-card">
           <div class="doc-h" data-i18n="update.v180Title">V1.80 更新内容</div>
           <div class="doc-li" data-i18n="update.v180a1">· 测试版版本号提升到 V1.80.0.0，整合自 V1.77.1 基线以来的全部更新：HSF 0.13（简体中文 / 官方英文）、MFG-Unlocker 1.8.1，以及完整的 MFG / DLSS5 流程更新。</div>
           <div class="doc-li" data-i18n="update.v180a2">· 「多帧生成」按钮开放全部游戏，封面左上角显示原生支持绿色标签（原生多帧生成显示「多帧生成」，仅原生 DLSS 显示「DLSS」）；没有原生多帧生成的游戏只提供 MFG 方案，并严格遵循 MFGUnlocker 1.8.1 官方包结构安装。</div>
@@ -180,9 +187,6 @@
           <div class="doc-li" data-i18n="update.v180a7">· 主页封面与列表同步显示已安装的帧生成 Mod：只识别 Smooth Motion 与 HSF；Smooth Motion 同时识别 NVIDIA 官方驱动 profile 已开启和 RTX 20/30 内置补丁已部署，已安装会显示对应彩色标签。</div>
           <div class="doc-li" data-i18n="update.v180a8">· 游戏库扫描参考 STARs BOX（Orbit）：Steam 只读取 appmanifest_*.acf 且仅保留 StateFlags 含 Fully Installed（第 4 位）的已安装游戏，并跳过 Spacewar / Steamworks 公共组件，不再把 steamapps\common 里已卸载残留目录加进列表；Steam 库路径同步支持 HKCU SteamPath 与 config\libraryfolders.vdf。</div>
           <div class="doc-li" data-i18n="update.v180a9">· HSF LaunchPad 光流源支持在线下载或导入本地文件：点击「安装 LaunchPad」会弹出选择，可继续从 iMMERSE 官方 GitHub 下载，也可选择本地 iMMERSE ZIP 压缩包或 MartysMods_LAUNCHPAD.fx；本地文件会先用 SHA-256 核对全部 LaunchPad 必需文件，确认是官方版本后自动安装。</div>
-            <div class="doc-li" data-i18n="update.v180a10">· 内置下载升级为多线程分段 Range 下载（最多 6 连接），自动测速 GitHub 与镜像节点并支持失败回退；设置页新增「下载代理」，可填写 HTTP/SOCKS 代理（留空跟随系统代理）；下载完成后按 GitHub 提供的 SHA-256 校验文件，暂停/继续会保留分段进度。</div>
-            <div class="doc-li" data-i18n="update.v180a11">· 修复《赛博朋克2077》开启 MFG 后游戏内 NVIDIA 帧生成选项消失、只剩 AMD FSR 的问题：2077 现在按原生帧生成游戏处理，只部署 MFGUnlocker 单个 DLL，并改用官方兼容表要求的 xinput9_1_0.dll 代理名（不再占用 CET 的 version.dll）；同时会自动清理旧版误装的 RTXMFG-Streamline 场景流包与旧版覆盖过的 nvngx 模型文件。</div>
-            <div class="doc-li" data-i18n="update.v180a12">· 新增「一键修复显卡选项」（首批支持《赛博朋克2077》与《巫师3：狂猎 重制版》）：在游戏卡片右键菜单选择即可自动备份并重置玩家设置文件、还原 DFGE 补丁并移走残留的覆盖 DLL，不影响存档。同时修正《巫师3：狂猎 重制版》的识别与代理规则：优先使用 bin\x64_dx12\witcher3.exe，并按官方兼容表优先使用 winmm.dll 代理，不再误装到 DX11 目录或与 version.dll 冲突。</div>
         </div>
         <div class="doc-card">
           <div class="doc-h" data-i18n="update.v1771Title">V1.77.1 更新内容</div>
@@ -915,7 +919,7 @@
         <div class="doc-card about-card">
           <div class="about-logo"><img src="app-icon-256.png" alt="DLSS Toolbox" draggable="false" /></div>
           <div class="about-name" data-i18n="about.name">多帧生成 + DLSS5 开启工具</div>
-          <div class="about-ver" id="aboutVer">版本：V1.80.0.0</div>
+          <div class="about-ver" id="aboutVer">版本：V1.81.0.0</div>
           <div class="about-line" data-i18n="about.devlang">开发语言：C# + WebView2 + 自绘 HTML</div>
           <div class="about-line" data-i18n="about.openSource">本软件已免费开源，欢迎 Star 和 Fork！</div>
         </div>
@@ -1114,7 +1118,7 @@
 
   <div id="toast" class="toast"></div>
 </div>
-<script src="app.js?v=1.80.0.0"></script>
+<script src="app.js?v=1.81.0.0"></script>
 </body>
 </html>
 

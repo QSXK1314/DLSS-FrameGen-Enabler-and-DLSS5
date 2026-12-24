@@ -49,7 +49,7 @@
     smoothTab: 'official',
     hsf: null,
     downloads: {},
-    version: '1.80',
+    version: '1.81',
     isBeta: false,
     bigView: true
   };
@@ -63,7 +63,7 @@
 
   var EN = {
     'app.brand': 'Frame Gen + DLSS5 Enabler',
-    'app.sub': 'V1.80-Beta',
+    'app.sub': 'V1.81-Beta',
     'app.brandSub': 'Frame Gen + DLSS5',
     'nav.home': 'Home',
     'nav.usage': 'Usage Guide',
@@ -264,6 +264,11 @@
     'hsf.languageChinese': '简体中文（汉化版）',
     'hsf.languageEnglish': 'English (original HSF)',
     'hsf.languageTip': 'Changing this only affects new installs. For a game that already has HSF, click “Switch to English” or “Switch to Chinese” on its card; the app restores the old install first, then installs the target language.',
+    'update.v181Title': 'V1.81 Update Notes',
+    'update.v181a1': '· Beta version bumped to V1.81.0.0, including all V1.80 updates plus the 2026-12-24 evening updates below. It also serves as the target of the incremental update package based on V1.77.1.',
+    'update.v181a2': '· Built-in downloads now use multi-threaded segmented Range downloads (up to 6 connections), probe GitHub and mirror nodes with automatic fallback, and add a Download proxy field under Settings for HTTP/SOCKS proxies (empty follows the system proxy). Completed files are verified against the GitHub-provided SHA-256, and pause/resume keeps segment progress.',
+    'update.v181a3': '· Fixed Cyberpunk 2077 losing its in-game NVIDIA Frame Generation option (leaving only AMD FSR) after enabling MFG: 2077 is now always handled as a native frame-generation game with only the single MFGUnlocker DLL, deployed as xinput9_1_0.dll per the official compatibility table instead of taking over CET\'s version.dll; legacy scene-feed packages (RTXMFG-Streamline) and old nvngx files overwritten by previous versions are cleaned up automatically.',
+    'update.v181a4': '· Added “Repair Graphics Options” (first batch: Cyberpunk 2077 and The Witcher 3 Remastered) to the game right-click menu: it backs up and resets the player settings file, restores the DFGE patch and quarantines leftover override DLLs without touching saves. The Witcher 3 Remastered scan now prefers bin\\x64_dx12\\witcher3.exe and uses the official winmm.dll proxy so it no longer installs into bin\\x64 or conflicts with version.dll.',
     'update.v180Title': 'V1.80 Update Notes',
     'update.v180a1': '· Beta version bumped to V1.80.0.0, consolidating all updates since the V1.77.1 baseline: HSF 0.13 (Chinese / English), MFG-Unlocker 1.8.1, and the full MFG / DLSS5 workflow updates.',
     'update.v180a2': '· Frame generation is now unlocked for every game, with native support badges on covers (MFG for native multi-frame generation, DLSS for native DLSS only); games without native frame generation use only the MFG scheme, which follows the official MFGUnlocker 1.8.1 layout.',
@@ -274,9 +279,6 @@
     'update.v180a7': '· Home covers and list rows now show installed frame-generation mods: only Smooth Motion and HSF are detected. Smooth Motion covers both the official NVIDIA driver profile and the RTX 20/30 patch; installed mods appear as colored badges.',
     'update.v180a8': '· Game library scanning now follows STARs BOX (Orbit): Steam only adds apps from appmanifest_*.acf with StateFlags Fully Installed (bit 4) and skips Spacewar / Steamworks Common Redistributables, so uninstalled leftover folders under steamapps\common are no longer added; Steam library paths now also read HKCU SteamPath and config\libraryfolders.vdf.',
     'update.v180a9': '· HSF LaunchPad installation can now be done online or from local files: clicking “Install LaunchPad” asks you to download from the official iMMERSE GitHub or import a local iMMERSE ZIP archive / MartysMods_LAUNCHPAD.fx. Local files are checked against the official SHA-256 hashes of all required LaunchPad files and installed automatically once verified.',
-    'update.v180a10': '· Built-in downloads now use multi-threaded segmented Range downloads (up to 6 connections), probe GitHub and mirror nodes with automatic fallback, and add a Download proxy field under Settings for HTTP/SOCKS proxies (empty follows the system proxy). Completed files are verified against the GitHub-provided SHA-256, and pause/resume keeps segment progress.',
-    'update.v180a11': '· Fixed Cyberpunk 2077 losing its in-game NVIDIA Frame Generation option (leaving only AMD FSR) after enabling MFG: 2077 is now always handled as a native frame-generation game with only the single MFGUnlocker DLL, deployed as xinput9_1_0.dll per the official compatibility table instead of taking over CET\'s version.dll; legacy scene-feed packages (RTXMFG-Streamline) and old nvngx files overwritten by previous versions are cleaned up automatically.',
-    'update.v180a12': '· Added “Repair Graphics Options” (first batch: Cyberpunk 2077 and The Witcher 3 Remastered) to the game right-click menu: it backs up and resets the player settings file, restores the DFGE patch and quarantines leftover override DLLs without touching saves. The Witcher 3 Remastered scan now prefers bin\\x64_dx12\\witcher3.exe and uses the official winmm.dll proxy so it no longer installs into bin\\x64 or conflicts with version.dll.',
     'update.v1771Title': 'V1.77.1 Update Notes',
     'update.v1771a1': '· SM86 is upgraded to 0.4.3-bugfix2, a critical hotfix for the 0.4.3-bugfix import-table regression; all bugfix stability fixes are included.',
     'update.v1771a2': '· Fixes the Windows 10 19045 + Engine=XeSS “root signature deserializer failed: 0x80004002 → 0xbad00001” error, and OptiScaler .asi deployment failing with load_error 182 / No DLSSG Support.',
@@ -3238,7 +3240,7 @@
         delete state.downloads[d.id || 'release'];
         renderDownload();
       } else if (d.type === 'appinfo') {
-        state.version = d.version || '1.80';
+        state.version = d.version || '1.81';
         state.isBeta = !!d.isBeta;
         state.installPath = d.installPath || '';
         document.getElementById('setDataPath').textContent = d.dataPath || '—';
