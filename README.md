@@ -8,12 +8,12 @@
 
 | 通道 / Channel | 版本 | 安装包 | 大小 | 下载 |
 | --- | --- | --- | --- | --- |
-| 测试版 / Beta | V1.80 | `DFGE-V1.80.Beta.zip`（基于 V1.77.1 增量） | 89.70 MB（基于 V1.77.1 增量） | [下载](https://github.com/QSXK1314/DLSS-FrameGen-Enabler-and-DLSS5/releases/download/V1.80-beta/DFGE-V1.80.Beta.zip) |
+| 测试版 / Beta | V1.80 | `DFGE-V1.80.Beta.zip`（基于 V1.77.1 增量） | 91.19 MB（基于 V1.77.1 增量） | [下载](https://github.com/QSXK1314/DLSS-FrameGen-Enabler-and-DLSS5/releases/download/V1.80-beta/DFGE-V1.80.Beta.zip) |
 | 稳定版 / Stable | V1.57 | `DFGE-V1.57.zip` | 1.97 GB | [下载](https://github.com/QSXK1314/DLSS-FrameGen-Enabler-and-DLSS5/releases/download/V1.57/DFGE-V1.57.zip) |
 
 - 官网 / Website：https://qsxk1314.github.io/DLSS-FrameGen-Enabler-and-DLSS5/
 - 全部版本 / All releases：https://github.com/QSXK1314/DLSS-FrameGen-Enabler-and-DLSS5/releases
-- 校验值 / Checksum：`DFGE-V1.80.Beta.zip` SHA-256 `F142B0FEE6E6AFC10BE476F250F8B84F9A3486FF1951B5F778DD1C51A0E68127`
+- 校验值 / Checksum：`DFGE-V1.80.Beta.zip` SHA-256 `D41FA5043DCA29EE9ECE2EC5DEC8EE5E6080E220693DE5126378116FEDC77074`
 
 - 当前测试版 / Current beta version：**V1.80.0.0**
 - 更新内容版本 / Changelog version：**V1.80（V1.77.1、V1.77、V1.76、V1.75、V1.65 更新内容 + V1.63.2 历史）**
@@ -46,6 +46,12 @@
 
 8. **修复《赛博朋克2077》开启 MFG 后游戏内 NVIDIA 帧生成选项消失**
    2077 现在固定按原生帧生成游戏处理，只部署单个 MFGUnlocker DLL，并按官方兼容表使用 `xinput9_1_0.dll`，不再覆盖 CET 的 `version.dll`；安装时自动清理旧版误装的 `RTXMFG-Streamline` / `RTX40MFG-UI.ini`，并还原被旧版覆盖的 `nvngx_dlssg.dll` / `nvngx_dlss.dll`。MFG 还原也会完整删除 `xinput9_1_0.dll` 等新增代理文件。
+
+9. **新增「一键修复显卡选项」（首批：赛博朋克2077、巫师3重制版）**
+   在游戏卡片右键菜单中选择「一键修复显卡选项」并确认后：自动备份并重置玩家设置文件（2077 为 `UserSettings.json`，巫师3重制版为 `dx12user.settings` 与 `user.settings`，不影响存档）；若存在 DFGE 备份则先还原多帧生成补丁；再把残留的覆盖型 DLL/配置（如 `nvngx.ini`、`nvngx-wrapper.dll`、`dlss-enabler*`、`dlssg_to_fsr3*`、`_nvngx.dll`、`nvapi64-proxy.dll` 以及无备份的 MFG 代理和 `RTXMFG-Streamline` / `MFG-Unlocker`）移入 `backup\显卡选项修复\<游戏>\<时间>`，不误删用户自己的 `version.dll` / `dxgi.dll` / `winmm.dll` 等第三方 Mod 和原生 DLSS 文件。修复后按提示启动游戏一次生成默认设置，退出后重新启动，先开启 DLSS 超分再开启帧生成。
+
+10. **修正《巫师3：狂猎 重制版》识别与 MFG 代理规则**
+    扫描时优先识别 `bin\x64_dx12\witcher3.exe`（重制版 DX12 主程序），只对存在 DX12 主程序的重制版开放一键修复；安装 MFG 时按官方兼容表优先使用 `winmm.dll` 代理，已被占用时依次回退 `version.dll`、`d3d11.dll`，不再误用或覆盖 `version.dll`。
 
 ## V1.77.1 更新内容 / V1.77.1 Changelog
 

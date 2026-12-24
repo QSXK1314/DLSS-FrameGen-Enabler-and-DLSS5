@@ -869,6 +869,14 @@ namespace DLSSFrameGenEnabler_WinUI3.Services
                 }
             }
 
+            // 巫师3重制版特殊处理：DX12 主程序在 bin\x64_dx12，不能误选 bin\x64 下的 DX11 版。
+            string? witcherDx12Exe = FindWitcher3Dx12Exe(gamePath, exeFile);
+            if (!string.IsNullOrEmpty(witcherDx12Exe))
+            {
+                exeDir = Path.GetDirectoryName(witcherDx12Exe) ?? exeDir;
+                exeFile = witcherDx12Exe;
+            }
+
             // 007 First Light特殊处理（exe在Retail目录下）
             if (is007FirstLight)
             {
@@ -966,6 +974,65 @@ namespace DLSSFrameGenEnabler_WinUI3.Services
             }
 
             return game;
+        }
+
+        /// <summary>
+        /// 查找《巫师3：狂猎》重制版（DX12）主程序：&lt;游戏根&gt;\bin\x64_dx12\witcher3.exe。
+        /// 经典 DX11 版没有 x64_dx12 目录，返回 null。
+        /// </summary>
+        public static string? FindWitcher3Dx12Exe(string? gamePath, string? currentExePath = null)
+        {
+            try
+            {
+                if (!string.IsNullOrWhiteSpace(currentExePath))
+                {
+                    string currentDir = Path.GetDirectoryName(currentExePath) ?? "";
+                    if (Path.GetFileName(currentDir).Equals("x64_dx12", StringComparison.OrdinalIgnoreCase)
+                        && Path.GetFileName(currentExePath).Equals("witcher3.exe", StringComparison.OrdinalIgnoreCase)
+                        && File.Exists(currentExePath))
+                    {
+                        return currentExePath;
+                    }
+                }
+
+                if (string.IsNullOrWhiteSpace(gamePath))
+                {
+                    return null;
+                }
+
+                string trimmed = gamePath.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+                // 用户手动选择的就是 bin\x64_dx12\witcher3.exe 所在目录
+                if (Path.GetFileName(trimmed).Equals("x64_dx12", StringComparison.OrdinalIgnoreCase))
+                {
+                    string direct = Path.Combine(trimmed, "witcher3.exe");
+                    if (File.Exists(direct)) return direct;
+                }
+
+                // 标准游戏根目录
+                string fromRoot = Path.Combine(trimmed, "bin", "x64_dx12", "witcher3.exe");
+                if (File.Exists(fromRoot)) return fromRoot;
+
+                // GamePath 记录成 bin\x64 或 bin 时，向上回溯到游戏根目录
+                DirectoryInfo? dirInfo = new DirectoryInfo(trimmed);
+                if (dirInfo.Name.Equals("bin", StringComparison.OrdinalIgnoreCase))
+                {
+                    dirInfo = dirInfo.Parent;
+                }
+                else if (dirInfo.Name.Equals("x64", StringComparison.OrdinalIgnoreCase)
+                         || dirInfo.Name.Equals("x64_dx12", StringComparison.OrdinalIgnoreCase))
+                {
+                    dirInfo = dirInfo.Parent?.Parent;
+                }
+                if (dirInfo != null)
+                {
+                    string fromParent = Path.Combine(dirInfo.FullName, "bin", "x64_dx12", "witcher3.exe");
+                    if (File.Exists(fromParent)) return fromParent;
+                }
+            }
+            catch
+            {
+            }
+            return null;
         }
 
         // 查找游戏真正运行exe目录
@@ -1102,6 +1169,10 @@ namespace DLSSFrameGenEnabler_WinUI3.Services
 
             // ========== 根目录有exe（很多老游戏、独立游戏） ==========
             if (FindGameExe(gamePath) != null) return gamePath;
+
+            // ========== 巫师3重制版：优先 DX12 主程序（bin\x64_dx12） ==========
+            var witcher3Dx12Dir = Path.Combine(gamePath, "bin", "x64_dx12");
+            if (Directory.Exists(witcher3Dx12Dir) && FindGameExe(witcher3Dx12Dir) != null) return witcher3Dx12Dir;
 
             // ========== bin目录（DX9游戏、一些老游戏） ==========
             var binDir = Path.Combine(gamePath, "bin");

@@ -1410,8 +1410,18 @@ private static string? FindNvngxDlss(string gamePath, string exeDir, bool skipEx
 			|| File.Exists(Path.Combine(exeDir, "Cyberpunk2077.exe"));
 	}
 
+	/// <summary>判断游戏是否是《巫师3》（重制版/次世代版），官方兼容表推荐使用 winmm.dll 作为代理名。</summary>
+	private static bool IsWitcher3(GameInfo game, string exeDir)
+	{
+		string name = (game.Name ?? "").Replace(" ", "");
+		return name.Contains("Witcher", StringComparison.OrdinalIgnoreCase)
+			|| name.Contains("巫师3", StringComparison.OrdinalIgnoreCase)
+			|| Path.GetFileName(game.ExePath ?? "").Equals("witcher3.exe", StringComparison.OrdinalIgnoreCase)
+			|| File.Exists(Path.Combine(exeDir, "witcher3.exe"));
+	}
+
 	/// <summary>通过版本信息和哈希判断文件是否是 MFGUnlocker 代理 DLL（含旧版 1.7.x），避免误删 CET 等其它 MOD 的同名 DLL。</summary>
-	private static bool IsMfgUnlockerFile(string path)
+	public static bool IsMfgUnlockerFile(string path)
 	{
 		try
 		{
@@ -1475,26 +1485,47 @@ private static string? FindNvngxDlss(string gamePath, string exeDir, bool skipEx
 		}
 	}
 
-	/// <summary>MFGUnlocker 代理 DLL 文件名：普通游戏用 version.dll，2077 按官方兼容表用 xinput9_1_0.dll（被占用时退到 d3d12/dxgi）。</summary>
-	private static string ChooseMfgProxyFileName(string exeDir, bool isCyberpunk2077)
+	/// <summary>
+	/// MFGUnlocker 代理 DLL 文件名：普通游戏用 version.dll；
+	/// 2077 按官方兼容表用 xinput9_1_0.dll；
+	/// 巫师3按官方兼容表优先 winmm.dll（version.dll / d3d11.dll 备选）。
+	/// </summary>
+	private static string ChooseMfgProxyFileName(string exeDir, bool isCyberpunk2077, bool isWitcher3 = false)
 	{
-		if (!isCyberpunk2077)
+		if (isCyberpunk2077)
 		{
-			return "version.dll";
-		}
-		// MFG-Unlocker docs/compatibility.md：Cyberpunk 2077 用 xinput9_1_0.dll；
-		// 也可加载 dxgi.dll / d3d12.dll，但 dxgi.dll 常被 ReShade/OptiScaler 占用；
-		// 不要用 version.dll（CET）、winmm.dll（RED4ext）和 dinput8.dll（不加载）。
-		string[] candidates = new[] { "xinput9_1_0.dll", "d3d12.dll", "dxgi.dll" };
-		foreach (string name in candidates)
-		{
-			string path = Path.Combine(exeDir, name);
-			if (!File.Exists(path) || IsMfgUnlockerFile(path))
+			// MFG-Unlocker docs/compatibility.md：Cyberpunk 2077 用 xinput9_1_0.dll；
+			// 也可加载 dxgi.dll / d3d12.dll，但 dxgi.dll 常被 ReShade/OptiScaler 占用；
+			// 不要用 version.dll（CET）、winmm.dll（RED4ext）和 dinput8.dll（不加载）。
+			string[] candidates = new[] { "xinput9_1_0.dll", "d3d12.dll", "dxgi.dll" };
+			foreach (string name in candidates)
 			{
-				return name;
+				string path = Path.Combine(exeDir, name);
+				if (!File.Exists(path) || IsMfgUnlockerFile(path))
+				{
+					return name;
+				}
 			}
+			return "xinput9_1_0.dll";
 		}
-		return "xinput9_1_0.dll";
+
+		if (isWitcher3)
+		{
+			// MFG-Unlocker docs/compatibility.md：The Witcher 3 用 winmm.dll，
+			// version.dll / d3d11.dll 也能加载；dxgi.dll 可能与 ReShade 冲突。
+			string[] candidates = new[] { "winmm.dll", "version.dll", "d3d11.dll" };
+			foreach (string name in candidates)
+			{
+				string path = Path.Combine(exeDir, name);
+				if (!File.Exists(path) || IsMfgUnlockerFile(path))
+				{
+					return name;
+				}
+			}
+			return "winmm.dll";
+		}
+
+		return "version.dll";
 	}
 
 	/// <summary>从所有 FrameGen 备份里找某个被替换文件的原始备份并还原（不还原本工具自己的补丁文件）。</summary>
@@ -1664,10 +1695,12 @@ private static string? FindNvngxDlss(string gamePath, string exeDir, bool skipEx
 		}
 	}
 
-	/// <summary>只部署 MFGUnlocker 代理 DLL（普通游戏重命名为 version.dll，2077 重命名为 xinput9_1_0.dll），原生支持帧生成的游戏只需要这一个文件。</summary>
-	private static void InstallMfgProxyDll(string exeDir, string backupDir, bool isCyberpunk2077 = false)
+	/// <summary>只部署 MFGUnlocker 代理 DLL（普通游戏 version.dll，2077 xinput9_1_0.dll，巫师3 winmm.dll），原生支持帧生成的游戏只需要这一个文件。</summary>
+	private static void InstallMfgProxyDll(GameInfo game, string exeDir, string backupDir)
 	{
-		string proxyName = ChooseMfgProxyFileName(exeDir, isCyberpunk2077);
+		bool is2077 = IsCyberpunk2077(game, exeDir);
+		bool isWitcher3 = IsWitcher3(game, exeDir);
+		string proxyName = ChooseMfgProxyFileName(exeDir, is2077, isWitcher3);
 		string proxyPath = Path.Combine(exeDir, proxyName);
 		bool proxyExists = File.Exists(proxyPath);
 		// 重复安装但没还原时，代理位里已经是我们自己的 MFGUnlocker，不能把它当“原文件”备份，
@@ -1746,7 +1779,7 @@ private static string? FindNvngxDlss(string gamePath, string exeDir, bool skipEx
 						CleanupLegacy2077MfgPackage(exeDir, backupDir);
 					}
 					CleanupLegacyMfgModelFiles(exeDir, backupDir, gamePath);
-					InstallMfgProxyDll(exeDir, backupDir, is2077);
+					InstallMfgProxyDll(game, exeDir, backupDir);
 					game.FrameGenEnabled = true;
 					game.FrameGenMode = "高级模式";
 					return true;
@@ -1756,8 +1789,8 @@ private static string? FindNvngxDlss(string gamePath, string exeDir, bool skipEx
 				// 官方包只有 MFGUnlocker.dll（version.dll）和 RTXMFG-Streamline（sl.interposer.dll）；
 				// 不再往游戏目录写入或覆盖 nvngx_dlssg.dll / nvngx_dlss.dll（旧版 1.7.x 的做法）：
 				// 只支持 DLSS 的游戏本身已有原生 DLSS 模型，被旧版工具覆盖后再加载私有 Streamline 会冲突崩溃。
-				// 1) 新增 version.dll（MFGUnlocker v1.8.1）
-				InstallMfgProxyDll(exeDir, backupDir, false);
+				// 1) 新增 version.dll / winmm.dll（MFGUnlocker v1.8.1）
+				InstallMfgProxyDll(game, exeDir, backupDir);
 
 			// 2) 新增 MFGUnlocker 配置文件（快捷键已设置为HOME键）
 			string uiIniPath = Path.Combine(exeDir, "RTX40MFG-UI.ini");
@@ -2637,6 +2670,36 @@ private static string? FindNvngxDlss(string gamePath, string exeDir, bool skipEx
 		{
 			return false;
 		}
+	}
+
+	/// <summary>是否存在该游戏的多帧生成备份记录（包含未还原就重复安装产生的 V2/V3… 目录）。</summary>
+	public static bool HasFrameGenBackup(GameInfo game)
+	{
+		try
+		{
+			if (game == null || string.IsNullOrWhiteSpace(game.Name) || !Directory.Exists(BackupBaseDir))
+			{
+				return false;
+			}
+			foreach (string bd in Directory.GetDirectories(BackupBaseDir))
+			{
+				string bdName = Path.GetFileName(bd);
+				if ((bdName.Equals(game.Name, StringComparison.OrdinalIgnoreCase)
+					|| bdName.StartsWith(game.Name + "V", StringComparison.OrdinalIgnoreCase)
+					|| bdName.StartsWith(game.Name + "v", StringComparison.OrdinalIgnoreCase))
+					&& !bdName.StartsWith(game.Name + " DLSS5", StringComparison.OrdinalIgnoreCase))
+				{
+					if (Directory.Exists(bd) && Directory.GetDirectories(bd).Any(d => Path.GetFileName(d).Contains("FrameGen", StringComparison.OrdinalIgnoreCase)))
+					{
+						return true;
+					}
+				}
+			}
+		}
+		catch
+		{
+		}
+		return false;
 	}
 
 	public static (List<string> filesToDelete, List<string> filesToRestore, List<string> dirsToDelete) PreviewRestoreFrameGen(GameInfo game)

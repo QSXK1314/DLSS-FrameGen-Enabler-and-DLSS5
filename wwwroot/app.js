@@ -276,6 +276,7 @@
     'update.v180a9': '· HSF LaunchPad installation can now be done online or from local files: clicking “Install LaunchPad” asks you to download from the official iMMERSE GitHub or import a local iMMERSE ZIP archive / MartysMods_LAUNCHPAD.fx. Local files are checked against the official SHA-256 hashes of all required LaunchPad files and installed automatically once verified.',
     'update.v180a10': '· Built-in downloads now use multi-threaded segmented Range downloads (up to 6 connections), probe GitHub and mirror nodes with automatic fallback, and add a Download proxy field under Settings for HTTP/SOCKS proxies (empty follows the system proxy). Completed files are verified against the GitHub-provided SHA-256, and pause/resume keeps segment progress.',
     'update.v180a11': '· Fixed Cyberpunk 2077 losing its in-game NVIDIA Frame Generation option (leaving only AMD FSR) after enabling MFG: 2077 is now always handled as a native frame-generation game with only the single MFGUnlocker DLL, deployed as xinput9_1_0.dll per the official compatibility table instead of taking over CET\'s version.dll; legacy scene-feed packages (RTXMFG-Streamline) and old nvngx files overwritten by previous versions are cleaned up automatically.',
+    'update.v180a12': '· Added “Repair Graphics Options” (first batch: Cyberpunk 2077 and The Witcher 3 Remastered) to the game right-click menu: it backs up and resets the player settings file, restores the DFGE patch and quarantines leftover override DLLs without touching saves. The Witcher 3 Remastered scan now prefers bin\\x64_dx12\\witcher3.exe and uses the official winmm.dll proxy so it no longer installs into bin\\x64 or conflicts with version.dll.',
     'update.v1771Title': 'V1.77.1 Update Notes',
     'update.v1771a1': '· SM86 is upgraded to 0.4.3-bugfix2, a critical hotfix for the 0.4.3-bugfix import-table regression; all bugfix stability fixes are included.',
     'update.v1771a2': '· Fixes the Windows 10 19045 + Engine=XeSS “root signature deserializer failed: 0x80004002 → 0xbad00001” error, and OptiScaler .asi deployment failing with load_error 182 / No DLSSG Support.',
@@ -952,6 +953,9 @@
     items.push('<div class="ctx-sep"></div>');
     items.push(ctxItem(L('配置名修改', 'Config Name Modify'), 'configName', game.frameMode !== '高级模式'));
     items.push(ctxItem(L('排错修复', 'Troubleshoot Repair'), 'troubleshoot', !game.frameOn));
+    if (game.graphicsRepair) {
+      items.push(ctxItem(L('一键修复显卡选项', 'Repair Graphics Options'), 'repairGraphics'));
+    }
     items.push(ctxItem(L('编辑备注/标签', 'Edit Remark/Tags'), 'remark'));
     items.push('<div class="ctx-sep"></div>');
     items.push(ctxItem(L('一键还原', 'Restore All'), 'restore', !anyOn, anyOn));

@@ -1045,6 +1045,10 @@ public class MainForm : Form
             {
                 await OpenSm86ConfigAsync(game);
             }
+            else if (op == "repairGraphics")
+            {
+                await RepairGraphicsOptionsAsync(game);
+            }
         }
         catch (Exception ex)
         {
@@ -1056,6 +1060,150 @@ public class MainForm : Form
         {
             _busy = false;
         }
+    }
+
+    private async Task RepairGraphicsOptionsAsync(GameInfo game)
+    {
+        GraphicsRepairKind kind = GraphicsOptionsRepairService.GetKind(game);
+        if (kind == GraphicsRepairKind.None)
+        {
+            PostStatus("该游戏暂不支持一键修复显卡选项");
+            return;
+        }
+
+        if (ProcessDetector.IsGameRunning(game.ExePath))
+        {
+            await ShowChoiceAsync(
+                Lang("请先退出游戏", "Exit the Game First"),
+                Lang("检测到游戏正在运行。请先完全退出游戏（包括启动器后台进程），再执行一键修复。",
+                    "The game is running. Fully exit the game (including launcher processes) before repairing graphics options."),
+                new List<(string, string, string)>
+                {
+                    ("ok", Lang("知道了", "OK"), "")
+                });
+            return;
+        }
+
+        bool is2077 = kind == GraphicsRepairKind.Cyberpunk2077;
+        string title = Lang("一键修复显卡选项", "Repair Graphics Options");
+        string text = is2077
+            ? Lang(
+                "将修复《赛博朋克2077》的 NVIDIA DLSS / 帧生成选项：\n\n" +
+                "1. 备份并重置玩家设置文件 UserSettings.json（画质、按键等会恢复默认，不影响存档）；\n" +
+                "2. 还原 DFGE 多帧生成补丁，并移走残留的 DLSS/FSR 覆盖文件；\n" +
+                "3. 修复完成后启动游戏一次生成默认设置，直接退出后再次启动即可检查选项。\n\n" +
+                "确定继续吗？",
+                "This will repair NVIDIA DLSS / Frame Generation options for Cyberpunk 2077:\n\n" +
+                "1. Back up and reset UserSettings.json (graphics and key bindings reset, saves untouched);\n" +
+                "2. Restore the DFGE frame generation patch and quarantine leftover DLSS/FSR override files;\n" +
+                "3. Launch the game once to regenerate default settings, exit, then relaunch to check the options.\n\nContinue?")
+            : Lang(
+                "将修复《巫师3：狂猎 重制版》的 NVIDIA DLSS / 帧生成选项：\n\n" +
+                "1. 备份并重置设置文件 dx12user.settings 和 user.settings（画质、按键等会恢复默认，不影响存档）；\n" +
+                "2. 还原 DFGE 多帧生成补丁，并移走残留的 DLSS/FSR 覆盖文件；\n" +
+                "3. 自动切换为 DX12 主程序 bin\\x64_dx12\\witcher3.exe；启动游戏一次生成默认设置，直接退出后再次启动即可检查选项。\n\n" +
+                "确定继续吗？",
+                "This will repair NVIDIA DLSS / Frame Generation options for The Witcher 3 Remastered:\n\n" +
+                "1. Back up and reset dx12user.settings and user.settings (graphics and key bindings reset, saves untouched);\n" +
+                "2. Restore the DFGE frame generation patch and quarantine leftover DLSS/FSR override files;\n" +
+                "3. Switch to the DX12 executable bin\\x64_dx12\\witcher3.exe; launch once to regenerate settings, exit, then relaunch.\n\nContinue?");
+
+        string? confirm = await ShowChoiceAsync(title, text, new List<(string, string, string)>
+        {
+            ("yes", Lang("开始修复", "Start Repair"), Lang("自动备份并执行修复", "Back up and repair automatically")),
+            ("no", Lang("取消", "Cancel"), Lang("保持现状", "Keep everything as is"))
+        });
+        if (confirm != "yes")
+        {
+            return;
+        }
+
+        ShowProgress(Lang("正在修复显卡选项…", "Repairing graphics options…"));
+        GraphicsRepairResult result = await Task.Run(() => GraphicsOptionsRepairService.Repair(game));
+        HideProgress();
+
+        if (!string.IsNullOrWhiteSpace(result.UpdatedExePath)
+            && !string.Equals(result.UpdatedExePath, game.ExePath, StringComparison.OrdinalIgnoreCase))
+        {
+            game.ExePath = result.UpdatedExePath!;
+        }
+        if (result.DfgeRestoreAttempted && result.DfgeRestored)
+        {
+            game.FrameGenEnabled = false;
+            game.FrameGenMode = "";
+        }
+        SaveGames();
+        PushGames();
+        PostSettings();
+        _ = RefreshModBadgesAsync();
+
+        PostStatus(result.Success ? "显卡选项修复完成" : "显卡选项修复未完成");
+        string summary = BuildGraphicsRepairSummary(result);
+        string? next = await ShowChoiceAsync(
+            Lang(result.Success ? "显卡选项修复完成" : "显卡选项修复未完成", result.Success ? "Graphics Options Repaired" : "Graphics Repair Incomplete"),
+            summary,
+            new List<(string, string, string)>
+            {
+                ("launch", Lang("立即启动游戏", "Launch Game"), Lang("启动一次生成默认设置后退出，再重新启动", "Launch once to regenerate settings, then exit and relaunch")),
+                ("ok", Lang("稍后手动启动", "Later"), Lang("关闭窗口，稍后自己启动游戏", "Close this dialog and launch the game later"))
+            });
+
+        if (result.Success && next == "launch")
+        {
+            LaunchGame(game);
+        }
+    }
+
+    private static string BuildGraphicsRepairSummary(GraphicsRepairResult result)
+    {
+        List<string> lines = new List<string>();
+        bool en = Translator.IsEnglish;
+        if (!result.Success && !string.IsNullOrWhiteSpace(result.Error))
+        {
+            lines.Add((en ? "Error: " : "错误：") + result.Error);
+        }
+        if (result.ResetFiles.Count > 0)
+        {
+            lines.Add(en
+                ? "· Backed up and reset settings: " + string.Join(", ", result.ResetFiles)
+                : "· 已备份并重置设置：" + string.Join("、", result.ResetFiles));
+        }
+        else
+        {
+            lines.Add(en
+                ? "· No existing settings file found; the game will recreate defaults."
+                : "· 未发现原有设置文件，游戏下次启动会自动生成默认设置。");
+        }
+        if (result.DfgeRestoreAttempted)
+        {
+            lines.Add(result.DfgeRestored
+                ? (en ? "· Restored the DFGE frame generation patch." : "· 已还原 DFGE 多帧生成补丁。")
+                : (en ? "· DFGE patch restore was incomplete." : "· DFGE 多帧生成补丁还原未完成。"));
+        }
+        if (result.QuarantinedItems.Count > 0)
+        {
+            lines.Add((en ? "· Quarantined leftovers: " : "· 已移走残留覆盖项：") + string.Join(", ", result.QuarantinedItems));
+        }
+        if (!string.IsNullOrWhiteSpace(result.UpdatedExePath))
+        {
+            lines.Add((en ? "· Switched to DX12 executable: " : "· 已切换为 DX12 主程序：") + result.UpdatedExePath);
+        }
+        foreach (string warning in result.Warnings)
+        {
+            lines.Add((en ? "· Note: " : "· 提示：") + warning);
+        }
+        if (!string.IsNullOrWhiteSpace(result.BackupDir))
+        {
+            lines.Add((en ? "· Backup folder: " : "· 备份位置：") + result.BackupDir);
+        }
+        if (result.Success)
+        {
+            lines.Add("");
+            lines.Add(en
+                ? "Next: launch the game once and reach the main menu, then exit without changing graphics settings. Launch again, enable DLSS Super Resolution first, apply/exit, then enable Frame Generation."
+                : "下一步：先启动游戏一次，进入主菜单后直接退出（不要改画质设置）；再次启动游戏，进入设置先开启 DLSS 超分，应用或退出后再开启帧生成。");
+        }
+        return string.Join("\n", lines);
     }
 
     private async Task ToggleFrameGenAsync(GameInfo game)
@@ -5666,6 +5814,7 @@ public class MainForm : Form
                 modSmoothMotion,
                 supportsFrameGen = game.SupportsFrameGen,
                 supportsDlss = game.SupportsDlss,
+                graphicsRepair = GraphicsOptionsRepairService.GetRepairKindValue(game),
                 frameOn = frameGen,
                 dlssOn = dlss5,
                 frameMode = game.FrameGenMode ?? "",
@@ -5710,7 +5859,10 @@ public class MainForm : Form
         ["正在刷新补丁状态…"] = "Refreshing patch status…",
         ["没能在这个文件夹里识别出游戏 exe"] = "No game exe was recognized in this folder.",
         ["没能识别这个 exe"] = "This exe was not recognized.",
-        ["列表已清空"] = "List cleared."
+        ["列表已清空"] = "List cleared.",
+        ["显卡选项修复完成"] = "Graphics options repaired.",
+        ["显卡选项修复未完成"] = "Graphics options repair was incomplete.",
+        ["该游戏暂不支持一键修复显卡选项"] = "One-click graphics repair is not available for this game yet."
     };
 
     private void PostStatus(string text)
