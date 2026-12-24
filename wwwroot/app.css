@@ -1706,6 +1706,21 @@ html.no-anim .spinner { animation: spin 0.9s linear infinite !important; }
   outline: none;
 }
 .set-select:focus { border-color: var(--outline-line); }
+.set-input {
+  width: 230px;
+  max-width: 260px;
+  padding: 7px 10px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--card-2);
+  color: var(--text);
+  font-family: inherit;
+  font-size: calc(var(--font-scale) * 12px);
+  outline: none;
+  box-sizing: border-box;
+}
+.set-input:focus { border-color: var(--outline-line); }
+.set-input::placeholder { color: var(--muted); opacity: 0.75; }
 
 /* 外置捕获：窗口选择按钮，点开后用和主页检测窗口相同的卡片弹窗 */
 .capture-window-picker {

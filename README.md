@@ -8,12 +8,12 @@
 
 | 通道 / Channel | 版本 | 安装包 | 大小 | 下载 |
 | --- | --- | --- | --- | --- |
-| 测试版 / Beta | V1.80 | `DFGE-V1.80.Beta.zip`（基于 V1.77.1 增量） | 89.69 MB（基于 V1.77.1 增量） | [下载](https://github.com/QSXK1314/DLSS-FrameGen-Enabler-and-DLSS5/releases/download/V1.80-beta/DFGE-V1.80.Beta.zip) |
+| 测试版 / Beta | V1.80 | `DFGE-V1.80.Beta.zip`（基于 V1.77.1 增量） | 89.70 MB（基于 V1.77.1 增量） | [下载](https://github.com/QSXK1314/DLSS-FrameGen-Enabler-and-DLSS5/releases/download/V1.80-beta/DFGE-V1.80.Beta.zip) |
 | 稳定版 / Stable | V1.57 | `DFGE-V1.57.zip` | 1.97 GB | [下载](https://github.com/QSXK1314/DLSS-FrameGen-Enabler-and-DLSS5/releases/download/V1.57/DFGE-V1.57.zip) |
 
 - 官网 / Website：https://qsxk1314.github.io/DLSS-FrameGen-Enabler-and-DLSS5/
 - 全部版本 / All releases：https://github.com/QSXK1314/DLSS-FrameGen-Enabler-and-DLSS5/releases
-- 校验值 / Checksum：`DFGE-V1.80.Beta.zip` SHA-256 `B8A3ECC6EC776B4B0D45B0D92BA4B67971F73E142B8910FCEAF0DAFAC5A69C0E`
+- 校验值 / Checksum：`DFGE-V1.80.Beta.zip` SHA-256 `F142B0FEE6E6AFC10BE476F250F8B84F9A3486FF1951B5F778DD1C51A0E68127`
 
 - 当前测试版 / Current beta version：**V1.80.0.0**
 - 更新内容版本 / Changelog version：**V1.80（V1.77.1、V1.77、V1.76、V1.75、V1.65 更新内容 + V1.63.2 历史）**
@@ -40,6 +40,12 @@
 
 6. **HSF LaunchPad 支持导入本地文件**
    点击「安装 LaunchPad」后弹出选择：可继续从 iMMERSE 官方 GitHub 在线下载，也可选择本地文件导入。支持官方 iMMERSE ZIP 压缩包（如 `iMMERSE-main.zip`）或 `MartysMods_LAUNCHPAD.fx`（需保留同级的 `MartysMods` 与 `Textures` 文件夹）；导入前会用 SHA-256 核对全部 LaunchPad 必需文件与官方版本一致，校验通过后自动安装，校验失败则拒绝写入并提示原因。
+
+7. **下载器优化**
+   GitHub 下载新增多线程分段 Range（最多 6 连接）、镜像探测回退、`.part.meta` 断点续传、单流回退与手动代理设置，并统一做 SHA-256 校验，解决大型更新包下载过慢或中断的问题。
+
+8. **修复《赛博朋克2077》开启 MFG 后游戏内 NVIDIA 帧生成选项消失**
+   2077 现在固定按原生帧生成游戏处理，只部署单个 MFGUnlocker DLL，并按官方兼容表使用 `xinput9_1_0.dll`，不再覆盖 CET 的 `version.dll`；安装时自动清理旧版误装的 `RTXMFG-Streamline` / `RTX40MFG-UI.ini`，并还原被旧版覆盖的 `nvngx_dlssg.dll` / `nvngx_dlss.dll`。MFG 还原也会完整删除 `xinput9_1_0.dll` 等新增代理文件。
 
 ## V1.77.1 更新内容 / V1.77.1 Changelog
 

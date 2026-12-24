@@ -479,6 +479,16 @@ namespace DLSSFrameGenEnabler_WinUI3.Services
             HashSet<string> addedPatchFiles = FilePatcher.GetAddedPatchFiles(gameRoot, exeDir);
             bool nativeFrameGen = !isDx9Manual && supportsDX11 && CheckNativeFrameGenSupport(gameRoot, exeDir, addedPatchFiles);
             bool nativeDlss = !isDx9Manual && supportsDX11 && CheckNativeDlssSupport(gameRoot, exeDir, addedPatchFiles);
+            bool isCyberpunk2077 = gameName.Contains("Cyberpunk", StringComparison.OrdinalIgnoreCase)
+                || gameName.Contains("赛博朋克", StringComparison.OrdinalIgnoreCase)
+                || Path.GetFileName(exePath ?? "").Equals("Cyberpunk2077.exe", StringComparison.OrdinalIgnoreCase);
+            if (isCyberpunk2077)
+            {
+                // 2077 自带 NVIDIA DLSS 帧生成（Update 2.5 起在 RTX 50 上原生支持多帧生成），
+                // 不能因为旧补丁留下的 nvngx 文件或检测遗漏而被当成“只支持 DLSS”。
+                nativeFrameGen = true;
+                nativeDlss = true;
+            }
             
             var game = new GameInfo
             {
@@ -877,6 +887,13 @@ namespace DLSSFrameGenEnabler_WinUI3.Services
             HashSet<string> addedPatchFiles = FilePatcher.GetAddedPatchFiles(gamePath, exeDir);
             bool supportsFrameGen = supportsDX11 && CheckNativeFrameGenSupport(gamePath, exeDir, addedPatchFiles);
             bool supportsDlss = supportsDX11 && CheckNativeDlssSupport(gamePath, exeDir, addedPatchFiles);
+            if (is2077)
+            {
+                // 2077 原生带 NVIDIA DLSS 帧生成（RTX 50 上还有原生多帧生成），始终按原生帧生成游戏处理，
+                // 走仅部署 MFGUnlocker 代理 DLL 的路径，不部署 RTXMFG-Streamline 场景流包。
+                supportsFrameGen = true;
+                supportsDlss = true;
+            }
             
             // 燕云十六声特殊处理：已知支持多帧生成和DLSS5
             if (isYanYun)
@@ -1367,7 +1384,11 @@ namespace DLSSFrameGenEnabler_WinUI3.Services
             {
                 string gamePath = game.GamePath ?? "";
                 string exeDir = !string.IsNullOrEmpty(game.ExePath) ? (Path.GetDirectoryName(game.ExePath) ?? "") : "";
-                bool forced = game.IsYanYun || IsForcedNativeSupportGame(game.Name, gamePath, exeDir);
+                bool isCyberpunk2077 = game.Is2077
+                    || game.Name.Contains("Cyberpunk", StringComparison.OrdinalIgnoreCase)
+                    || game.Name.Contains("赛博朋克", StringComparison.OrdinalIgnoreCase)
+                    || Path.GetFileName(game.ExePath ?? "").Equals("Cyberpunk2077.exe", StringComparison.OrdinalIgnoreCase);
+                bool forced = game.IsYanYun || isCyberpunk2077 || IsForcedNativeSupportGame(game.Name, gamePath, exeDir);
                 bool hasPath = (!string.IsNullOrEmpty(gamePath) && Directory.Exists(gamePath))
                     || (!string.IsNullOrEmpty(exeDir) && Directory.Exists(exeDir));
                 if (hasPath)
@@ -1408,13 +1429,17 @@ namespace DLSSFrameGenEnabler_WinUI3.Services
             try
             {
                 const string targetFile = "nvngx_dlssg.dll";
+                string[] streamlineFrameGenFiles = new[] { targetFile, "sl.dlss_g.dll" };
                 
-                // 1. 先检查exe目录下是否有 nvngx_dlssg.dll
+                // 1. 先检查exe目录下是否有 nvngx_dlssg.dll 或 Streamline 的 sl.dlss_g.dll（网络版/Streamline 游戏）
                 if (!string.IsNullOrEmpty(exeDir) && Directory.Exists(exeDir))
                 {
-                    if (HasNativeFileAtDepth(exeDir, targetFile, addedFiles, 1, 1))
+                    foreach (string candidate in streamlineFrameGenFiles)
                     {
-                        return true;
+                        if (HasNativeFileAtDepth(exeDir, candidate, addedFiles, 1, 3))
+                        {
+                            return true;
+                        }
                     }
                 }
                 
@@ -1424,7 +1449,14 @@ namespace DLSSFrameGenEnabler_WinUI3.Services
                 {
                     return false;
                 }
-                return HasNativeFileAtDepth(rootDir, targetFile, addedFiles, 1, 15);
+                foreach (string candidate in streamlineFrameGenFiles)
+                {
+                    if (HasNativeFileAtDepth(rootDir, candidate, addedFiles, 1, 15))
+                    {
+                        return true;
+                    }
+                }
+                return false;
             }
             catch { return false; }
         }

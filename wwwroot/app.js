@@ -274,6 +274,8 @@
     'update.v180a7': '· Home covers and list rows now show installed frame-generation mods: only Smooth Motion and HSF are detected. Smooth Motion covers both the official NVIDIA driver profile and the RTX 20/30 patch; installed mods appear as colored badges.',
     'update.v180a8': '· Game library scanning now follows STARs BOX (Orbit): Steam only adds apps from appmanifest_*.acf with StateFlags Fully Installed (bit 4) and skips Spacewar / Steamworks Common Redistributables, so uninstalled leftover folders under steamapps\common are no longer added; Steam library paths now also read HKCU SteamPath and config\libraryfolders.vdf.',
     'update.v180a9': '· HSF LaunchPad installation can now be done online or from local files: clicking “Install LaunchPad” asks you to download from the official iMMERSE GitHub or import a local iMMERSE ZIP archive / MartysMods_LAUNCHPAD.fx. Local files are checked against the official SHA-256 hashes of all required LaunchPad files and installed automatically once verified.',
+    'update.v180a10': '· Built-in downloads now use multi-threaded segmented Range downloads (up to 6 connections), probe GitHub and mirror nodes with automatic fallback, and add a Download proxy field under Settings for HTTP/SOCKS proxies (empty follows the system proxy). Completed files are verified against the GitHub-provided SHA-256, and pause/resume keeps segment progress.',
+    'update.v180a11': '· Fixed Cyberpunk 2077 losing its in-game NVIDIA Frame Generation option (leaving only AMD FSR) after enabling MFG: 2077 is now always handled as a native frame-generation game with only the single MFGUnlocker DLL, deployed as xinput9_1_0.dll per the official compatibility table instead of taking over CET\'s version.dll; legacy scene-feed packages (RTXMFG-Streamline) and old nvngx files overwritten by previous versions are cleaned up automatically.',
     'update.v1771Title': 'V1.77.1 Update Notes',
     'update.v1771a1': '· SM86 is upgraded to 0.4.3-bugfix2, a critical hotfix for the 0.4.3-bugfix import-table regression; all bugfix stability fixes are included.',
     'update.v1771a2': '· Fixes the Windows 10 19045 + Engine=XeSS “root signature deserializer failed: 0x80004002 → 0xbad00001” error, and OptiScaler .asi deployment failing with load_error 182 / No DLSSG Support.',
@@ -510,6 +512,8 @@
     'set.installPath': 'Install location',
     'set.openInstallDir': 'Open folder',
     'set.installPathTip': 'Detected automatically on every launch; updates are extracted over this folder.',
+    'set.downloadProxy': 'Download proxy',
+    'set.downloadProxyDesc': 'Leave empty to use the system proxy. Supports http://127.0.0.1:7890 or socks5://127.0.0.1:7891. Applies to the next download.',
     'set.gpu': 'GPU',
     'set.gpuSelect': 'Select GPU',
     'set.gpuTip': 'Usually auto-detected; if detection is wrong, pick the GPU manually',
@@ -2548,6 +2552,20 @@
     post({ type: 'setSetting', key: 'gpu', value: name });
   });
 
+  var setDownloadProxy = document.getElementById('setDownloadProxy');
+  if (setDownloadProxy) {
+    setDownloadProxy.addEventListener('change', function () {
+      var value = setDownloadProxy.value.trim();
+      post({ type: 'setSetting', key: 'downloadProxy', value: value });
+    });
+    setDownloadProxy.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        setDownloadProxy.blur();
+      }
+    });
+  }
+
   function renderSettingsMeta() {
     setBackupSize.textContent = state.english
       ? ('(' + state.backup.sizeMb + ' MB / 1024 MB)')
@@ -2563,6 +2581,9 @@
     setSwitch('autoUpdate', state.autoUpdate);
     var installPathEl = document.getElementById('setInstallPath');
     if (installPathEl) installPathEl.textContent = state.installPath || '—';
+    if (setDownloadProxy && document.activeElement !== setDownloadProxy) {
+      setDownloadProxy.value = state.downloadProxy || '';
+    }
   }
 
   function renderSettings(s) {
@@ -2576,6 +2597,7 @@
     state.rememberGames = !!s.rememberGames;
     state.autoUpdate = !!s.autoUpdate;
     state.gpuSelected = s.gpuSelected || '';
+    state.downloadProxy = s.downloadProxy || '';
     state.backup = s.backup || { sizeMb: 0, dirs: [] };
 
     applyThemeAttributes();

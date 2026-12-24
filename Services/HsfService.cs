@@ -786,9 +786,9 @@ public static class HsfService
         {
             Directory.CreateDirectory(tempRoot);
             string zipPath = Path.Combine(tempRoot, "iMMERSE.zip");
-            using (HttpClient client = new HttpClient { Timeout = TimeSpan.FromSeconds(90) })
+            using (HttpClient client = DownloadTransport.CreateHttpClient(
+                SettingsService.Instance.DownloadProxy, TimeSpan.FromMinutes(10)))
             {
-                client.DefaultRequestHeaders.UserAgent.ParseAdd("DFGE-HSF/1.0");
                 using HttpResponseMessage response = await client.GetAsync(
                     LaunchPadArchiveUrl, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
                 response.EnsureSuccessStatusCode();

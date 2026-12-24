@@ -1047,8 +1047,8 @@ public class FilePatcher
 		string text = fileName.ToLower();
 		// 帧生成补丁
 		if (text == "nvngx_dlssg.dll") return true;
-		// version相关
-		if (text == "version.dll" || text == "version.ini") return true;
+		// version相关 / 2077 代理 DLL
+		if (text == "version.dll" || text == "version.ini" || text == "xinput9_1_0.dll" || text == "d3d12.dll") return true;
 		// RTX40MFG相关
 		if (text.StartsWith("rtx40mfg")) return true;
 		// 排错补丁
@@ -1400,19 +1400,286 @@ private static string? FindNvngxDlss(string gamePath, string exeDir, bool skipEx
 		}
 	}
 
-	/// <summary>只部署 MFGUnlocker 代理 DLL（重命名为 version.dll），原生支持多帧生成的游戏只需要这一个文件。</summary>
-	private static void InstallMfgProxyDll(string exeDir, string backupDir)
+	/// <summary>判断游戏是否是《赛博朋克 2077》。2077 必须使用官方兼容表推荐的 xinput9_1_0.dll 代理名，避免占用 CET 的 version.dll。</summary>
+	private static bool IsCyberpunk2077(GameInfo game, string exeDir)
 	{
-		string versionPath = Path.Combine(exeDir, "version.dll");
-		bool versionExists = File.Exists(versionPath);
-		if (versionExists)
+		return game.Is2077
+			|| (game.Name ?? "").Contains("Cyberpunk", StringComparison.OrdinalIgnoreCase)
+			|| (game.Name ?? "").Contains("赛博朋克", StringComparison.OrdinalIgnoreCase)
+			|| Path.GetFileName(game.ExePath ?? "").Equals("Cyberpunk2077.exe", StringComparison.OrdinalIgnoreCase)
+			|| File.Exists(Path.Combine(exeDir, "Cyberpunk2077.exe"));
+	}
+
+	/// <summary>通过版本信息和哈希判断文件是否是 MFGUnlocker 代理 DLL（含旧版 1.7.x），避免误删 CET 等其它 MOD 的同名 DLL。</summary>
+	private static bool IsMfgUnlockerFile(string path)
+	{
+		try
 		{
-			BackupFile(versionPath, backupDir);
+			if (!File.Exists(path))
+			{
+				return false;
+			}
+			string patchDll = Path.Combine(GetPatchDir("40系原生多帧生成"), "version.dll");
+			if (FileMatchesBundled(path, patchDll))
+			{
+				return true;
+			}
+			FileVersionInfo info = FileVersionInfo.GetVersionInfo(path);
+			string meta = string.Join(" ", info.ProductName ?? "", info.FileDescription ?? "", info.OriginalFilename ?? "", info.InternalName ?? "").ToUpperInvariant();
+			return meta.Contains("MFGUNLOCKER") || (meta.Contains("MFG") && meta.Contains("UNLOCK"));
 		}
-		File.Copy(Path.Combine(GetPatchDir("40系原生多帧生成"), "version.dll"), versionPath, overwrite: true);
-		if (!versionExists)
+		catch
 		{
-			RecordAddedFile(backupDir, versionPath);
+			return false;
+		}
+	}
+
+	private static bool FileMatchesBundled(string filePath, string bundledPath)
+	{
+		try
+		{
+			if (!File.Exists(filePath) || !File.Exists(bundledPath))
+			{
+				return false;
+			}
+			if (new FileInfo(filePath).Length != new FileInfo(bundledPath).Length)
+			{
+				return false;
+			}
+			using FileStream s1 = File.OpenRead(filePath);
+			using FileStream s2 = File.OpenRead(bundledPath);
+			return SHA256.HashData(s1).AsSpan().SequenceEqual(SHA256.HashData(s2));
+		}
+		catch
+		{
+			return false;
+		}
+	}
+
+	/// <summary>判断备份文件是否是 MFGUnlocker 改过的模型（ProductName 带 MFGLW），避免重复安装留下的旧补丁备份被当成原文件还原。</summary>
+	private static bool IsMfgPatchedModelBackup(string path)
+	{
+		try
+		{
+			if (!File.Exists(path))
+			{
+				return false;
+			}
+			FileVersionInfo info = FileVersionInfo.GetVersionInfo(path);
+			string meta = ((info.ProductName ?? "") + " " + (info.FileDescription ?? "")).ToUpperInvariant();
+			return meta.Contains("MFGLW");
+		}
+		catch
+		{
+			return false;
+		}
+	}
+
+	/// <summary>MFGUnlocker 代理 DLL 文件名：普通游戏用 version.dll，2077 按官方兼容表用 xinput9_1_0.dll（被占用时退到 d3d12/dxgi）。</summary>
+	private static string ChooseMfgProxyFileName(string exeDir, bool isCyberpunk2077)
+	{
+		if (!isCyberpunk2077)
+		{
+			return "version.dll";
+		}
+		// MFG-Unlocker docs/compatibility.md：Cyberpunk 2077 用 xinput9_1_0.dll；
+		// 也可加载 dxgi.dll / d3d12.dll，但 dxgi.dll 常被 ReShade/OptiScaler 占用；
+		// 不要用 version.dll（CET）、winmm.dll（RED4ext）和 dinput8.dll（不加载）。
+		string[] candidates = new[] { "xinput9_1_0.dll", "d3d12.dll", "dxgi.dll" };
+		foreach (string name in candidates)
+		{
+			string path = Path.Combine(exeDir, name);
+			if (!File.Exists(path) || IsMfgUnlockerFile(path))
+			{
+				return name;
+			}
+		}
+		return "xinput9_1_0.dll";
+	}
+
+	/// <summary>从所有 FrameGen 备份里找某个被替换文件的原始备份并还原（不还原本工具自己的补丁文件）。</summary>
+	private static bool TryRestoreOriginalFromAnyBackup(string originalPath)
+	{
+		try
+		{
+			if (!Directory.Exists(BackupBaseDir))
+			{
+				return false;
+			}
+			foreach (string manifest in Directory.EnumerateFiles(BackupBaseDir, "backup_manifest.txt", SearchOption.AllDirectories))
+			{
+				string backupRoot = Path.GetDirectoryName(manifest) ?? "";
+				foreach (string line in File.ReadAllLines(manifest))
+				{
+					string[] parts = line.Split('|', 2);
+					if (parts.Length != 2 || !parts[1].Equals(originalPath, StringComparison.OrdinalIgnoreCase))
+					{
+						continue;
+					}
+					string backupFile = Path.Combine(backupRoot, parts[0]);
+					if (!File.Exists(backupFile) || IsMfgUnlockerFile(backupFile))
+					{
+						continue;
+					}
+					File.Copy(backupFile, originalPath, overwrite: true);
+					return true;
+				}
+			}
+		}
+		catch
+		{
+		}
+		return false;
+	}
+
+	/// <summary>
+	/// 清理旧版对 2077 误装的“非原生帧生成包”：旧版把 2077 当成只支持 DLSS 的游戏，
+	/// 放了 version.dll + RTX40MFG-UI.ini + RTXMFG-Streamline 场景流目录，导致游戏走场景流/FSR 路径、
+	/// 游戏内 NVIDIA 帧生成选项消失。升级后切回官方要求的单 DLL（xinput9_1_0.dll）布局。
+	/// </summary>
+	private static void CleanupLegacy2077MfgPackage(string exeDir, string backupDir)
+	{
+		try
+		{
+			string oldProxy = Path.Combine(exeDir, "version.dll");
+			if (IsMfgUnlockerFile(oldProxy))
+			{
+				// 如果旧版覆盖过 CET 的 version.dll，优先还原 CET；否则删除旧版补丁 DLL。
+				if (!TryRestoreOriginalFromAnyBackup(oldProxy))
+				{
+					try { File.Delete(oldProxy); } catch { }
+				}
+			}
+			string uiIni = Path.Combine(exeDir, "RTX40MFG-UI.ini");
+			string bundledIni = Path.Combine(GetPatchDir("40系原生多帧生成"), "RTX40MFG-UI.ini");
+			if (File.Exists(uiIni) && (FileMatchesBundled(uiIni, bundledIni) || LoadAddedFiles(backupDir).Contains(uiIni)))
+			{
+				try { File.Delete(uiIni); } catch { }
+			}
+			string streamlineDir = Path.Combine(exeDir, "RTXMFG-Streamline");
+			string bundledStreamline = Path.Combine(GetPatchDir("40系原生多帧生成"), "RTXMFG-Streamline", "sl.interposer.dll");
+			bool streamlineIsOurs = FileMatchesBundled(Path.Combine(streamlineDir, "sl.interposer.dll"), bundledStreamline);
+			if (!streamlineIsOurs && Directory.Exists(streamlineDir) && Directory.Exists(BackupBaseDir))
+			{
+				string prefix = streamlineDir.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) + Path.DirectorySeparatorChar;
+				foreach (string txt in Directory.EnumerateFiles(BackupBaseDir, "added_files.txt", SearchOption.AllDirectories))
+				{
+					if (File.ReadAllLines(txt).Any(l => l.Trim().StartsWith(prefix, StringComparison.OrdinalIgnoreCase)))
+					{
+						streamlineIsOurs = true;
+						break;
+					}
+				}
+			}
+			if (Directory.Exists(streamlineDir) && streamlineIsOurs)
+			{
+				try { Directory.Delete(streamlineDir, recursive: true); } catch { }
+			}
+		}
+		catch
+		{
+		}
+	}
+
+	/// <summary>
+	/// 清理旧版 1.77.x 在 exe 目录写入/覆盖的 nvngx_dlssg.dll / nvngx_dlss.dll：
+	/// 若旧备份里有被替换的游戏原文件，先还原原文件；若只是旧工具新增的，则直接删除。
+	/// 原生帧生成游戏（如 2077）也必须执行，否则旧版覆盖的 DLSS-G 模型会残留，导致游戏内 NVIDIA 帧生成选项消失。
+	/// </summary>
+	private static void CleanupLegacyMfgModelFiles(string exeDir, string backupDir, string gamePath)
+	{
+		try
+		{
+			string[] legacyNames = new[] { "nvngx_dlssg.dll", "nvngx_dlss.dll" };
+			HashSet<string> legacyAddedFiles = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+			try
+			{
+				if (Directory.Exists(BackupBaseDir))
+				{
+					foreach (string txt in Directory.EnumerateFiles(BackupBaseDir, "added_files.txt", SearchOption.AllDirectories))
+					{
+						foreach (string line in File.ReadAllLines(txt))
+						{
+							string trimmed = line.Trim();
+							if (trimmed.Length > 0 && legacyNames.Any(n => Path.GetFileName(trimmed).Equals(n, StringComparison.OrdinalIgnoreCase)))
+							{
+								legacyAddedFiles.Add(trimmed);
+							}
+						}
+					}
+					foreach (string manifest in Directory.EnumerateFiles(BackupBaseDir, "backup_manifest.txt", SearchOption.AllDirectories))
+					{
+						if (!manifest.Contains("FrameGen", StringComparison.OrdinalIgnoreCase))
+						{
+							continue;
+						}
+						string backupRoot = Path.GetDirectoryName(manifest) ?? "";
+						foreach (string line in File.ReadAllLines(manifest))
+						{
+							string[] parts = line.Split('|', 2);
+							if (parts.Length != 2)
+							{
+								continue;
+							}
+							string fileName = Path.GetFileName(parts[1]);
+							if (!legacyNames.Any(n => fileName.Equals(n, StringComparison.OrdinalIgnoreCase)))
+							{
+								continue;
+							}
+							string originalPath = parts[1];
+							if (!Path.GetDirectoryName(originalPath)?.Equals(exeDir, StringComparison.OrdinalIgnoreCase) == true)
+							{
+								continue;
+							}
+							string backupFile = Path.Combine(backupRoot, parts[0]);
+							if (!File.Exists(backupFile) || BackupMatchesBundledMfgPatch(backupFile, originalPath) || IsMfgPatchedModelBackup(backupFile))
+							{
+								continue;
+							}
+							File.Copy(backupFile, originalPath, overwrite: true);
+							legacyAddedFiles.Remove(originalPath);
+						}
+					}
+				}
+			}
+			catch
+			{
+			}
+			foreach (string addedPath in legacyAddedFiles)
+			{
+				try
+				{
+					if (Path.GetDirectoryName(addedPath)?.Equals(exeDir, StringComparison.OrdinalIgnoreCase) == true && File.Exists(addedPath))
+					{
+						File.Delete(addedPath);
+					}
+				}
+				catch
+				{
+				}
+			}
+		}
+		catch
+		{
+		}
+	}
+
+	/// <summary>只部署 MFGUnlocker 代理 DLL（普通游戏重命名为 version.dll，2077 重命名为 xinput9_1_0.dll），原生支持帧生成的游戏只需要这一个文件。</summary>
+	private static void InstallMfgProxyDll(string exeDir, string backupDir, bool isCyberpunk2077 = false)
+	{
+		string proxyName = ChooseMfgProxyFileName(exeDir, isCyberpunk2077);
+		string proxyPath = Path.Combine(exeDir, proxyName);
+		bool proxyExists = File.Exists(proxyPath);
+		// 重复安装但没还原时，代理位里已经是我们自己的 MFGUnlocker，不能把它当“原文件”备份，
+		// 否则之后还原会把补丁 DLL 当成原始文件拷回去，导致残留。
+		if (proxyExists && !IsMfgUnlockerFile(proxyPath))
+		{
+			BackupFile(proxyPath, backupDir);
+		}
+		File.Copy(Path.Combine(GetPatchDir("40系原生多帧生成"), "version.dll"), proxyPath, overwrite: true);
+		if (!proxyExists)
+		{
+			RecordAddedFile(backupDir, proxyPath);
 		}
 	}
 
@@ -1466,22 +1733,31 @@ private static string? FindNvngxDlss(string gamePath, string exeDir, bool skipEx
 			string gamePath = ((!string.IsNullOrEmpty(game.GamePath) && Directory.Exists(game.GamePath)) ? game.GamePath : exeDir);
 			string backupDir = GetBackupDir(game, "FrameGen_Advanced", true);
 
-			// 原生支持多帧生成的游戏：MFGUnlocker 1.8.1 只需要放一个 DLL（重命名为 version.dll）
-			bool isNativeFrameGen = game.SupportsFrameGen || GameScanner.CheckNativeFrameGenSupport(gamePath, exeDir, GetAddedPatchFiles(gamePath, exeDir));
-			if (isNativeFrameGen)
-			{
-				InstallMfgProxyDll(exeDir, backupDir);
-				game.FrameGenEnabled = true;
-				game.FrameGenMode = "高级模式";
-				return true;
-			}
+			// 原生支持帧生成/多帧生成的游戏：MFGUnlocker 1.8.1 只需要放一个 DLL
+				// （普通游戏重命名为 version.dll；2077 按官方兼容表重命名为 xinput9_1_0.dll）。
+				bool is2077 = IsCyberpunk2077(game, exeDir);
+				bool isNativeFrameGen = is2077 || game.SupportsFrameGen || GameScanner.CheckNativeFrameGenSupport(gamePath, exeDir, GetAddedPatchFiles(gamePath, exeDir));
+				if (isNativeFrameGen)
+				{
+					// 2077 曾在旧版被误判为“只支持 DLSS”，留下了 version.dll / RTXMFG-Streamline 场景流包；
+					// 这里先清理并还原 CET 等原文件，再切到官方单 DLL 布局，最后修复旧版覆盖过的 nvngx 模型。
+					if (is2077)
+					{
+						CleanupLegacy2077MfgPackage(exeDir, backupDir);
+					}
+					CleanupLegacyMfgModelFiles(exeDir, backupDir, gamePath);
+					InstallMfgProxyDll(exeDir, backupDir, is2077);
+					game.FrameGenEnabled = true;
+					game.FrameGenMode = "高级模式";
+					return true;
+				}
 
-			// 只支持 DLSS 或不支持 DLSS 的游戏：严格按 MFGUnlocker 1.8.1 官方包结构安装。
-			// 官方包只有 MFGUnlocker.dll（version.dll）和 RTXMFG-Streamline（sl.interposer.dll）；
-			// 不再往游戏目录写入或覆盖 nvngx_dlssg.dll / nvngx_dlss.dll（旧版 1.7.x 的做法）：
-			// 只支持 DLSS 的游戏本身已有原生 DLSS 模型，被旧版工具覆盖后再加载私有 Streamline 会冲突崩溃。
-			// 1) 新增 version.dll（MFGUnlocker v1.8.1）
-			InstallMfgProxyDll(exeDir, backupDir);
+				// 只支持 DLSS 或不支持 DLSS 的游戏：严格按 MFGUnlocker 1.8.1 官方包结构安装。
+				// 官方包只有 MFGUnlocker.dll（version.dll）和 RTXMFG-Streamline（sl.interposer.dll）；
+				// 不再往游戏目录写入或覆盖 nvngx_dlssg.dll / nvngx_dlss.dll（旧版 1.7.x 的做法）：
+				// 只支持 DLSS 的游戏本身已有原生 DLSS 模型，被旧版工具覆盖后再加载私有 Streamline 会冲突崩溃。
+				// 1) 新增 version.dll（MFGUnlocker v1.8.1）
+				InstallMfgProxyDll(exeDir, backupDir, false);
 
 			// 2) 新增 MFGUnlocker 配置文件（快捷键已设置为HOME键）
 			string uiIniPath = Path.Combine(exeDir, "RTX40MFG-UI.ini");
@@ -1532,82 +1808,8 @@ private static string? FindNvngxDlss(string gamePath, string exeDir, bool skipEx
 				}
 			}
 
-			// 4) 清理旧版 1.77.x 在 exe 目录写入/覆盖的 MFG 模型文件，避免升级覆盖安装后残留冲突：
-			// 若旧备份里有被替换的游戏原文件，先还原原文件；若只是旧工具新增的，则直接删除。
-			try
-			{
-				string[] legacyNames = new[] { "nvngx_dlssg.dll", "nvngx_dlss.dll" };
-				HashSet<string> legacyAddedFiles = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-				try
-				{
-					if (Directory.Exists(BackupBaseDir))
-					{
-						foreach (string txt in Directory.EnumerateFiles(BackupBaseDir, "added_files.txt", SearchOption.AllDirectories))
-						{
-							foreach (string line in File.ReadAllLines(txt))
-							{
-								string trimmed = line.Trim();
-								if (trimmed.Length > 0 && legacyNames.Any(n => Path.GetFileName(trimmed).Equals(n, StringComparison.OrdinalIgnoreCase)))
-								{
-									legacyAddedFiles.Add(trimmed);
-								}
-							}
-						}
-						foreach (string manifest in Directory.EnumerateFiles(BackupBaseDir, "backup_manifest.txt", SearchOption.AllDirectories))
-						{
-							if (!manifest.Contains("FrameGen", StringComparison.OrdinalIgnoreCase))
-							{
-								continue;
-							}
-							string backupRoot = Path.GetDirectoryName(manifest) ?? "";
-							foreach (string line in File.ReadAllLines(manifest))
-							{
-								string[] parts = line.Split('|', 2);
-								if (parts.Length != 2)
-								{
-									continue;
-								}
-								string fileName = Path.GetFileName(parts[1]);
-								if (!legacyNames.Any(n => fileName.Equals(n, StringComparison.OrdinalIgnoreCase)))
-								{
-									continue;
-								}
-								string originalPath = parts[1];
-								if (!Path.GetDirectoryName(originalPath)?.Equals(exeDir, StringComparison.OrdinalIgnoreCase) == true)
-								{
-									continue;
-								}
-								string backupFile = Path.Combine(backupRoot, parts[0]);
-								if (!File.Exists(backupFile) || BackupMatchesBundledMfgPatch(backupFile, originalPath))
-								{
-									continue;
-								}
-								File.Copy(backupFile, originalPath, overwrite: true);
-								legacyAddedFiles.Remove(originalPath);
-							}
-						}
-					}
-				}
-				catch
-				{
-				}
-				foreach (string addedPath in legacyAddedFiles)
-				{
-					try
-					{
-						if (Path.GetDirectoryName(addedPath)?.Equals(exeDir, StringComparison.OrdinalIgnoreCase) == true && File.Exists(addedPath))
-						{
-							File.Delete(addedPath);
-						}
-					}
-					catch
-					{
-					}
-				}
-			}
-			catch
-			{
-			}
+			// 4) 清理旧版 1.77.x 在 exe 目录写入/覆盖的 MFG 模型文件，避免升级覆盖安装后残留冲突。
+			CleanupLegacyMfgModelFiles(exeDir, backupDir, gamePath);
 
 			// 5. RE引擎游戏自动适配：检测到re_chunk_000.pak就额外安装RE框架dinput8.dll绕过完整性检查
 			if (GameScanner.CheckREEngine(gamePath))

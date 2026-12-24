@@ -46,6 +46,9 @@ public class SettingsService
 
 	public string GithubUrl { get; set; } = "https://github.com/QSXK1314/DLSS-FrameGen-Enabler-and-DLSS5";
 
+	/// <summary>内置下载、更新检查使用的代理；留空时跟随系统代理，支持 http/https/socks。</summary>
+	public string DownloadProxy { get; set; } = "";
+
 	public string BilibiliUrl { get; set; } = "https://space.bilibili.com/414911649";
 
 	public string UpdateCheckUrl

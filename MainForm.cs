@@ -11,6 +11,7 @@ using System.Net.Http;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Runtime.InteropServices;
+using System.Security.Cryptography;
 using System.Security.Principal;
 using System.Text;
 using System.Text.Json;
@@ -873,6 +874,7 @@ public class MainForm : Form
         public string TargetPath { get; set; } = "";
         public string PartialPath { get; set; } = "";
         public string ReleaseVersion { get; set; } = "";
+        public string Sha256 { get; set; } = "";
         public long TotalBytes { get; set; }
         public long DownloadedBytes { get; set; }
         public DateTime StartedAt { get; set; } = DateTime.UtcNow;
@@ -2259,6 +2261,7 @@ public class MainForm : Form
             gpus = gpuItems,
             wallpaper = ReadWallpaperDataUrl(),
             installPath = _installRoot,
+            downloadProxy = _settings.DownloadProxy,
             backup
         });
     }
@@ -2406,8 +2409,7 @@ public class MainForm : Form
     {
         try
         {
-            using HttpClient client = new HttpClient();
-            client.Timeout = TimeSpan.FromSeconds(8);
+            using HttpClient client = DownloadTransport.CreateHttpClient(_settings.DownloadProxy, TimeSpan.FromSeconds(8));
             string json = await client.GetStringAsync(_settings.UpdateCheckUrl);
             using JsonDocument doc = JsonDocument.Parse(json);
             if (!doc.RootElement.TryGetProperty("version", out JsonElement versionElement))
@@ -2569,9 +2571,7 @@ public class MainForm : Form
             }
             PostStatus(Lang("正在从 GitHub 获取下载信息…", "Getting release information from GitHub…"));
             string apiBase = GetGithubReleasesApi(githubUrl);
-            using HttpClient client = new HttpClient();
-            client.Timeout = TimeSpan.FromSeconds(30);
-            client.DefaultRequestHeaders.UserAgent.ParseAdd("DLSSFrameGenEnabler-WebUI/1.80");
+            using HttpClient client = DownloadTransport.CreateHttpClient(_settings.DownloadProxy, TimeSpan.FromSeconds(30));
 
             string releasesJson = await client.GetStringAsync(apiBase + "?per_page=20");
             using JsonDocument doc = JsonDocument.Parse(releasesJson);
@@ -2622,9 +2622,7 @@ public class MainForm : Form
 
             if (!found)
             {
-                using HttpClient latestClient = new HttpClient();
-                latestClient.Timeout = TimeSpan.FromSeconds(30);
-                latestClient.DefaultRequestHeaders.UserAgent.ParseAdd("DLSSFrameGenEnabler-WebUI/1.80");
+                using HttpClient latestClient = DownloadTransport.CreateHttpClient(_settings.DownloadProxy, TimeSpan.FromSeconds(30));
                 using JsonDocument latestDoc = JsonDocument.Parse(
                     await latestClient.GetStringAsync(apiBase + "/latest"));
                 release = latestDoc.RootElement.Clone();
@@ -2676,6 +2674,17 @@ public class MainForm : Form
             if (hasZip)
             {
                 asset = bestZip;
+            }
+
+            string sha256 = "";
+            if (asset.TryGetProperty("digest", out JsonElement digestElement))
+            {
+                string digest = digestElement.GetString() ?? "";
+                const string sha256Prefix = "sha256:";
+                if (digest.StartsWith(sha256Prefix, StringComparison.OrdinalIgnoreCase))
+                {
+                    sha256 = digest.Substring(sha256Prefix.Length).Trim();
+                }
             }
 
             string downloadUrl = asset.TryGetProperty("browser_download_url", out JsonElement urlElement)
@@ -2772,6 +2781,16 @@ public class MainForm : Form
                 {
                     File.Delete(partialPath);
                 }
+                string oldMetaPath = partialPath + ".meta";
+                if (File.Exists(oldMetaPath))
+                {
+                    File.Delete(oldMetaPath);
+                }
+                string oldMetaTmpPath = oldMetaPath + ".tmp";
+                if (File.Exists(oldMetaTmpPath))
+                {
+                    File.Delete(oldMetaTmpPath);
+                }
             }
             catch (Exception ex)
             {
@@ -2791,6 +2810,7 @@ public class MainForm : Form
                 TargetPath = targetPath,
                 PartialPath = partialPath,
                 ReleaseVersion = releaseVersion,
+                Sha256 = sha256,
                 TotalBytes = fileSize,
                 DownloadedBytes = 0,
                 StartedAt = DateTime.UtcNow
@@ -2830,12 +2850,24 @@ public class MainForm : Form
             {
                 throw new IOException("Download ended before all bytes were received.");
             }
+            if (!string.IsNullOrEmpty(job.Sha256))
+            {
+                PostStatus(Lang("正在校验下载文件 SHA-256…", "Verifying downloaded file SHA-256…"));
+                string actualHash = await ComputeSha256Async(job.PartialPath, CancellationToken.None);
+                if (!actualHash.Equals(job.Sha256, StringComparison.OrdinalIgnoreCase))
+                {
+                    throw new InvalidDataException(
+                        "SHA-256 mismatch. Expected " + job.Sha256 + ", got " + actualHash);
+                }
+            }
 
             if (File.Exists(job.TargetPath))
             {
                 File.Delete(job.TargetPath);
             }
             File.Move(job.PartialPath, job.TargetPath);
+            DeleteDownloadTempFile(job.PartialPath + ".meta");
+            DeleteDownloadTempFile(job.PartialPath + ".meta.tmp");
             job.Completed = true;
             if (job.TotalBytes <= 0)
             {
@@ -2867,9 +2899,12 @@ public class MainForm : Form
                 _downloadJob = null;
             }
             WriteLog("Download job FAILED: " + ex.Message);
-            PostDownloadState(job, "failed", false,
-                Lang("下载失败，可能是网络问题或 GitHub 访问限制导致。",
-                    "Download failed. This may be due to network issues or GitHub access limits."));
+            string failMessage = ex is InvalidDataException
+                ? Lang("下载的文件未通过 SHA-256 校验，请重试。",
+                    "The downloaded file failed SHA-256 verification. Please try again.")
+                : Lang("下载失败，可能是网络问题或 GitHub 访问限制导致。",
+                    "Download failed. This may be due to network issues or GitHub access limits.");
+            PostDownloadState(job, "failed", false, failMessage);
             PostStatus(Lang("下载失败：" + job.FileName, "Download failed: " + job.FileName));
         }
     }
@@ -2959,121 +2994,34 @@ public class MainForm : Form
         {
             throw new OperationCanceledException();
         }
-        long existingBytes = 0;
-        try
-        {
-            if (File.Exists(job.PartialPath))
-            {
-                existingBytes = new FileInfo(job.PartialPath).Length;
-            }
-        }
-        catch
-        {
-            existingBytes = 0;
-        }
-        job.DownloadedBytes = existingBytes;
-
-        if (job.TotalBytes > 0 && job.DownloadedBytes >= job.TotalBytes && File.Exists(job.PartialPath))
-        {
-            return;
-        }
 
         using CancellationTokenSource cts = new CancellationTokenSource();
         job.ReadCts = cts;
-        CancellationToken token = cts.Token;
         try
         {
-            if (job.Paused || job.Cancelled)
+            DownloadRequest request = new DownloadRequest
             {
-                throw new OperationCanceledException(token);
-            }
-            using HttpClient client = new HttpClient();
-            client.Timeout = TimeSpan.FromMinutes(120);
-            client.DefaultRequestHeaders.UserAgent.ParseAdd("DLSSFrameGenEnabler-WebUI/1.80");
-
-            using HttpRequestMessage request = new HttpRequestMessage(HttpMethod.Get, job.DownloadUrl);
-            if (job.DownloadedBytes > 0)
-            {
-                request.Headers.Range = new RangeHeaderValue(job.DownloadedBytes, null);
-            }
-
-            using HttpResponseMessage response = await client.SendAsync(
-                request, HttpCompletionOption.ResponseHeadersRead, token);
-
-            if (job.DownloadedBytes > 0 && response.StatusCode == HttpStatusCode.RequestedRangeNotSatisfiable)
-            {
-                if (job.TotalBytes > 0 && job.DownloadedBytes >= job.TotalBytes)
+                Url = job.DownloadUrl,
+                PartialPath = job.PartialPath,
+                TotalBytes = job.TotalBytes,
+                Sha256 = job.Sha256,
+                Proxy = _settings.DownloadProxy,
+                Log = message => WriteLog("Download: " + message),
+                Progress = (downloaded, total) =>
                 {
-                    return;
-                }
-                try
-                {
-                    if (File.Exists(job.PartialPath))
+                    if (total > 0)
                     {
-                        File.Delete(job.PartialPath);
+                        job.TotalBytes = total;
                     }
-                }
-                catch
-                {
-                }
-                job.DownloadedBytes = 0;
-                throw new IOException("Server rejected the resume range.");
-            }
-
-            response.EnsureSuccessStatusCode();
-
-            bool append = job.DownloadedBytes > 0 &&
-                          response.StatusCode == HttpStatusCode.PartialContent &&
-                          File.Exists(job.PartialPath);
-            if (!append)
-            {
-                job.DownloadedBytes = 0;
-            }
-
-            if (job.TotalBytes <= 0)
-            {
-                if (response.Content.Headers.ContentRange?.Length is long totalLength &&
-                    totalLength > 0)
-                {
-                    job.TotalBytes = totalLength;
-                }
-                else if (response.Content.Headers.ContentLength is long responseLength &&
-                         responseLength > 0)
-                {
-                    job.TotalBytes = job.DownloadedBytes + responseLength;
-                }
-            }
-
-            PostDownloadState(job, "downloading");
-            using Stream stream = await response.Content.ReadAsStreamAsync(token);
-            using FileStream fileStream = new FileStream(
-                job.PartialPath,
-                append ? FileMode.Append : FileMode.Create,
-                FileAccess.Write,
-                FileShare.None,
-                81920,
-                true);
-
-            byte[] buffer = new byte[81920];
-            DateTime lastReport = DateTime.MinValue;
-            while (true)
-            {
-                token.ThrowIfCancellationRequested();
-                int read = await stream.ReadAsync(buffer, 0, buffer.Length, token);
-                if (read <= 0)
-                {
-                    break;
-                }
-                await fileStream.WriteAsync(buffer, 0, read, token);
-                job.DownloadedBytes += read;
-                DateTime now = DateTime.UtcNow;
-                if ((now - lastReport).TotalMilliseconds >= 250)
-                {
-                    lastReport = now;
+                    job.DownloadedBytes = downloaded;
                     PostDownloadState(job, "downloading");
                 }
+            };
+            await DownloadTransport.DownloadReleaseAsync(request, cts.Token);
+            if (job.TotalBytes > 0)
+            {
+                job.DownloadedBytes = job.TotalBytes;
             }
-            fileStream.Flush();
             PostDownloadState(job, "downloading");
         }
         finally
@@ -3082,6 +3030,44 @@ public class MainForm : Form
             {
                 job.ReadCts = null;
             }
+        }
+    }
+
+    private static async Task<string> ComputeSha256Async(string path, CancellationToken token)
+    {
+        using FileStream fileStream = new FileStream(
+            path,
+            FileMode.Open,
+            FileAccess.Read,
+            FileShare.Read,
+            1024 * 1024,
+            FileOptions.Asynchronous | FileOptions.SequentialScan);
+        using SHA256 sha = SHA256.Create();
+        byte[] buffer = new byte[1024 * 1024];
+        while (true)
+        {
+            int read = await fileStream.ReadAsync(buffer.AsMemory(0, buffer.Length), token);
+            if (read <= 0)
+            {
+                break;
+            }
+            sha.TransformBlock(buffer, 0, read, null, 0);
+        }
+        sha.TransformFinalBlock(Array.Empty<byte>(), 0, 0);
+        return Convert.ToHexString(sha.Hash ?? Array.Empty<byte>()).ToLowerInvariant();
+    }
+
+    private static void DeleteDownloadTempFile(string path)
+    {
+        try
+        {
+            if (!string.IsNullOrEmpty(path) && File.Exists(path))
+            {
+                File.Delete(path);
+            }
+        }
+        catch
+        {
         }
     }
 
@@ -3179,16 +3165,9 @@ public class MainForm : Form
 
     private static void CleanupPartial(DownloadJob job)
     {
-        try
-        {
-            if (!string.IsNullOrEmpty(job.PartialPath) && File.Exists(job.PartialPath))
-            {
-                File.Delete(job.PartialPath);
-            }
-        }
-        catch
-        {
-        }
+        DeleteDownloadTempFile(job.PartialPath);
+        DeleteDownloadTempFile(job.PartialPath + ".meta");
+        DeleteDownloadTempFile(job.PartialPath + ".meta.tmp");
     }
 
     private void OpenDownloadFolder(string id)
@@ -3466,6 +3445,17 @@ public class MainForm : Form
                 break;
             case "gpu":
                 _settings.SelectedGpuName = v.ValueKind == JsonValueKind.String ? (v.GetString() ?? "") : "";
+                break;
+            case "downloadProxy":
+                string rawProxy = v.ValueKind == JsonValueKind.String ? (v.GetString() ?? "") : "";
+                if (!DownloadTransport.TryNormalizeProxy(rawProxy, out string normalizedProxy))
+                {
+                    PostStatus(Lang("代理地址格式无效，示例：http://127.0.0.1:7890",
+                        "Invalid proxy address. Example: http://127.0.0.1:7890"));
+                    PostSettings();
+                    return;
+                }
+                _settings.DownloadProxy = normalizedProxy;
                 break;
         }
         _settings.Save();

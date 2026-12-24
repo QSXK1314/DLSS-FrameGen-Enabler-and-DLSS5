@@ -180,6 +180,8 @@
           <div class="doc-li" data-i18n="update.v180a7">· 主页封面与列表同步显示已安装的帧生成 Mod：只识别 Smooth Motion 与 HSF；Smooth Motion 同时识别 NVIDIA 官方驱动 profile 已开启和 RTX 20/30 内置补丁已部署，已安装会显示对应彩色标签。</div>
           <div class="doc-li" data-i18n="update.v180a8">· 游戏库扫描参考 STARs BOX（Orbit）：Steam 只读取 appmanifest_*.acf 且仅保留 StateFlags 含 Fully Installed（第 4 位）的已安装游戏，并跳过 Spacewar / Steamworks 公共组件，不再把 steamapps\common 里已卸载残留目录加进列表；Steam 库路径同步支持 HKCU SteamPath 与 config\libraryfolders.vdf。</div>
           <div class="doc-li" data-i18n="update.v180a9">· HSF LaunchPad 光流源支持在线下载或导入本地文件：点击「安装 LaunchPad」会弹出选择，可继续从 iMMERSE 官方 GitHub 下载，也可选择本地 iMMERSE ZIP 压缩包或 MartysMods_LAUNCHPAD.fx；本地文件会先用 SHA-256 核对全部 LaunchPad 必需文件，确认是官方版本后自动安装。</div>
+            <div class="doc-li" data-i18n="update.v180a10">· 内置下载升级为多线程分段 Range 下载（最多 6 连接），自动测速 GitHub 与镜像节点并支持失败回退；设置页新增「下载代理」，可填写 HTTP/SOCKS 代理（留空跟随系统代理）；下载完成后按 GitHub 提供的 SHA-256 校验文件，暂停/继续会保留分段进度。</div>
+            <div class="doc-li" data-i18n="update.v180a11">· 修复《赛博朋克2077》开启 MFG 后游戏内 NVIDIA 帧生成选项消失、只剩 AMD FSR 的问题：2077 现在按原生帧生成游戏处理，只部署 MFGUnlocker 单个 DLL，并改用官方兼容表要求的 xinput9_1_0.dll 代理名（不再占用 CET 的 version.dll）；同时会自动清理旧版误装的 RTXMFG-Streamline 场景流包与旧版覆盖过的 nvngx 模型文件。</div>
         </div>
         <div class="doc-card">
           <div class="doc-h" data-i18n="update.v1771Title">V1.77.1 更新内容</div>
@@ -842,6 +844,13 @@
             <button class="pill" data-set="install" data-i18n="set.openInstallDir">打开目录</button>
           </div>
           <div class="set-tip" data-i18n="set.installPathTip">每次启动自动识别；更新时会把增量包覆盖到此目录。</div>
+          <div class="set-row">
+            <div class="set-left">
+              <div class="set-name" data-i18n="set.downloadProxy">下载代理</div>
+              <div class="set-desc" data-i18n="set.downloadProxyDesc">留空跟随系统代理；支持 http://127.0.0.1:7890 或 socks5://127.0.0.1:7891，修改后对下一次下载生效</div>
+            </div>
+            <input class="set-input" id="setDownloadProxy" type="text" placeholder="http://127.0.0.1:7890" spellcheck="false" autocomplete="off" />
+          </div>
         </div>
 
         <div class="doc-card">
