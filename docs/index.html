@@ -899,10 +899,11 @@ body::after{
               <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 4 4L19 6"/></svg>多帧生成全游戏开放，封面 / 列表显示原生 DLSS / 多帧生成标签</li>
               <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 4 4L19 6"/></svg>HSF 支持 Reflex 2 BETA；主页显示已装 Smooth Motion / HSF</li>
               <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 4 4L19 6"/></svg>扫描只收录已安装游戏；LaunchPad 支持本地导入与 SHA-256 校验</li>
+              <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 4 4L19 6"/></svg>下载器提速；修复 2077 开启 MFG 后游戏内 NVIDIA 帧生成消失</li>
             </ul>
             <div class="version-actions">
               <a class="btn btn-primary" href="https://github.com/QSXK1314/DLSS-FrameGen-Enabler-and-DLSS5/releases/download/V1.80-beta/DFGE-V1.80.Beta.zip" target="_blank" rel="noopener">
-                下载 V1.80 增量包（89.69 MB）
+                下载 V1.80 增量包（89.70 MB）
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0 5-5m-5 5-5-5M5 21h14"/></svg>
               </a>
             </div>
@@ -913,9 +914,9 @@ body::after{
             </div>
             <div class="hash-list" aria-label="SHA-256 校验值">
               <div class="hash-head"><span>SHA-256 校验</span><span>下载后可复制核对</span></div>
-              <div class="hash-row"><span class="hash-label">V1.80</span><code>b8a3ecc6ec776b4b0d45b0d92ba4b67971f73e142b8910fceaf0dafac5a69c0e</code><button class="copy-btn" type="button" data-copy="b8a3ecc6ec776b4b0d45b0d92ba4b67971f73e142b8910fceaf0dafac5a69c0e">复制</button></div>
+              <div class="hash-row"><span class="hash-label">V1.80</span><code>f142b0fee6e6afc10be476f250f8b84f9a3486ff1951b5f778dd1c51a0e68127</code><button class="copy-btn" type="button" data-copy="f142b0fee6e6afc10be476f250f8b84f9a3486ff1951b5f778dd1c51a0e68127">复制</button></div>
             </div>
-            <p class="fine">增量包 89.69 MB · 需先安装 V1.77.1 完整包，再解压覆盖；覆盖前请关闭 DFGE。</p>
+            <p class="fine">增量包 89.70 MB · 需先安装 V1.77.1 完整包，再解压覆盖；覆盖前请关闭 DFGE。</p>
           </article>
         </div>
 
@@ -993,13 +994,15 @@ body::after{
             <span class="log-stamp">LATEST<br>V1.80</span>
           </div>
           <div class="log-entry">
-            <div class="log-meta"><span class="log-ver">V1.80</span><span class="log-date">2026.12.23</span></div>
+            <div class="log-meta"><span class="log-ver">V1.80</span><span class="log-date">2026.12.24</span></div>
             <ul>
               <li>版本号提升到 V1.80.0.0，整合 V1.77.1 基线以来更新：HSF 0.13 中英文 addon、MFG-Unlocker 1.8.1 官方部署结构。</li>
               <li>多帧生成按钮全游戏开放；封面与列表模式显示原生「多帧生成 / DLSS」绿色标签，无原生支持的游戏不显示标签。</li>
               <li>HSF 支持 Reflex 2 Frame Warp（BETA），内置 nvngx_latewarp.dll；主页显示已安装的 Smooth Motion / HSF。</li>
               <li>扫描游戏库只收录已安装游戏；MFG 1.8.1 还原会清理新增补丁文件；LaunchPad 支持本地导入与 SHA-256 校验。</li>
-              <li>发布基于 V1.77.1 完整包的增量包（89.69 MB），旧版增量包不再需要。</li>
+              <li>下载器优化：GitHub 多线程分段 Range（最多 6 连接）、镜像回退、断点续传、手动代理与 SHA-256 校验。</li>
+              <li>修复《赛博朋克2077》在工具内开启 MFG 后游戏内 NVIDIA 帧生成选项消失、只剩 AMD FSR：2077 固定按原生帧生成处理，仅部署单个 MFGUnlocker（xinput9_1_0.dll，不覆盖 CET 的 version.dll），自动清理旧版 RTXMFG-Streamline 残留并还原 nvngx 模型。</li>
+              <li>发布基于 V1.77.1 完整包的增量包（89.70 MB），旧版增量包不再需要。</li>
             </ul>
             <a class="rel" href="https://github.com/QSXK1314/DLSS-FrameGen-Enabler-and-DLSS5/releases/tag/V1.80-beta" target="_blank" rel="noopener">Release ↗</a>
           </div>
