@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Text.RegularExpressions;
 using DLSSFrameGenEnabler_WinUI3.Models;
 
 namespace DLSSFrameGenEnabler_WinUI3.Services
@@ -148,29 +149,96 @@ namespace DLSSFrameGenEnabler_WinUI3.Services
             catch { return true; }
         }
 
-        // 扫描Steam库
+        // 扫描Steam库：只识别真正已安装的游戏。
+        // 参考 STARs BOX（Orbit）的做法：读取 steamapps\appmanifest_*.acf，
+        // 只保留 StateFlags 含 4（Fully Installed）的条目，并跳过 Steam 公共组件。
         public static List<GameInfo> ScanSteamGames()
         {
             var games = new List<GameInfo>();
+            var alwaysSkip = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+            {
+                "228980", // Steamworks Common Redistributables
+                "480"     // Spacewar
+            };
             try
             {
-                // 获取所有Steam库路径（从libraryfolders.vdf读取）
+                // 获取所有Steam库路径（从 libraryfolders.vdf / config\libraryfolders.vdf 读取）
                 var steamLibraryPaths = GetSteamLibraryPaths();
 
                 foreach (var steamPath in steamLibraryPaths.Where(Directory.Exists))
                 {
-                    var commonPath = Path.Combine(steamPath, "steamapps", "common");
-                    if (!Directory.Exists(commonPath)) continue;
+                    var steamAppsPath = Path.Combine(steamPath, "steamapps");
+                    if (!Directory.Exists(steamAppsPath)) continue;
 
-                    foreach (var gameDir in Directory.GetDirectories(commonPath))
+                    foreach (var manifestPath in Directory.GetFiles(steamAppsPath, "appmanifest_*.acf"))
                     {
-                        var game = AnalyzeGameDirectory(gameDir, looseExeCheck: true);
-                        if (game != null) games.Add(game);
+                        try
+                        {
+                            string manifestText = File.ReadAllText(manifestPath);
+                            string appId = Regex.Match(Path.GetFileName(manifestPath), @"appmanifest_(\d+)\.acf", RegexOptions.IgnoreCase).Groups[1].Value;
+                            if (alwaysSkip.Contains(appId)) continue;
+
+                            // StateFlags 的 bit 4 表示 Fully Installed；Steam 卸载后残留的 common 目录不会再被加入列表。
+                            string stateFlagsText = GetVdfValue(manifestText, "StateFlags");
+                            if (!int.TryParse(stateFlagsText, out int stateFlags) || (stateFlags & 4) != 4)
+                            {
+                                continue;
+                            }
+
+                            string installDirName = GetVdfValue(manifestText, "installdir");
+                            if (string.IsNullOrWhiteSpace(installDirName)) continue;
+                            string gameDir = Path.Combine(steamAppsPath, "common", installDirName);
+                            if (!Directory.Exists(gameDir)) continue;
+
+                            string manifestName = GetVdfValue(manifestText, "name");
+                            string? overrideName = manifestName;
+                            // 个别测试/工具清单的 name 是 appid_xxx 占位名，不要拿它覆盖真正的游戏名。
+                            if (string.IsNullOrWhiteSpace(overrideName) ||
+                                Regex.IsMatch(overrideName, @"^appid_\d+$", RegexOptions.IgnoreCase))
+                            {
+                                overrideName = null;
+                            }
+                            else if (Translator.IsEnglish && GameNameDatabase.HasChinese(overrideName))
+                            {
+                                overrideName = null;
+                            }
+
+                            var game = AnalyzeGameDirectory(gameDir, overrideName, looseExeCheck: true);
+                            if (game != null) games.Add(game);
+                        }
+                        catch { }
                     }
                 }
             }
             catch { }
             return games;
+        }
+
+        private static string GetVdfValue(string text, string key)
+        {
+            try
+            {
+                var match = Regex.Match(text, "\"" + Regex.Escape(key) + "\"\\s+\"((?:\\\\.|[^\"\\\\])*)\"", RegexOptions.IgnoreCase);
+                if (!match.Success) return "";
+                return Regex.Unescape(match.Groups[1].Value);
+            }
+            catch { return ""; }
+        }
+
+        private static IEnumerable<string> ReadSteamLibraryPathsFromVdf(string vdfPath)
+        {
+            if (!File.Exists(vdfPath)) yield break;
+            string[] lines;
+            try { lines = File.ReadAllLines(vdfPath); }
+            catch { yield break; }
+            foreach (string line in lines)
+            {
+                var match = Regex.Match(line, "\"path\"\\s+\"((?:\\\\.|[^\"\\\\])*)\"", RegexOptions.IgnoreCase);
+                if (!match.Success) continue;
+                string path = "";
+                try { path = Regex.Unescape(match.Groups[1].Value); } catch { path = match.Groups[1].Value; }
+                if (!string.IsNullOrWhiteSpace(path)) yield return path;
+            }
         }
 
         // 从Steam配置文件读取所有Steam库路径
@@ -179,28 +247,20 @@ namespace DLSSFrameGenEnabler_WinUI3.Services
             var paths = new List<string>();
             try
             {
-                // 常见的Steam安装路径
-                var possibleSteamPaths = new[]
-                {
-                    @"C:\Program Files (x86)\Steam",
-                    @"C:\Program Files\Steam",
-                    @"D:\Steam",
-                    @"E:\Steam",
-                    @"F:\Steam",
-                    @"G:\Steam"
-                };
-
                 string? steamInstallPath = null;
-                foreach (var p in possibleSteamPaths)
+
+                // 注册表优先：HKCU\Software\Valve\Steam 的 SteamPath 最贴近当前用户实际安装位置。
+                try
                 {
-                    if (Directory.Exists(p))
+                    using var userKey = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\Valve\Steam");
+                    var userPath = userKey?.GetValue("SteamPath") as string;
+                    if (!string.IsNullOrWhiteSpace(userPath) && Directory.Exists(userPath))
                     {
-                        steamInstallPath = p;
-                        break;
+                        steamInstallPath = userPath;
                     }
                 }
+                catch { }
 
-                // 从注册表读取Steam安装路径
                 if (steamInstallPath == null)
                 {
                     try
@@ -218,32 +278,52 @@ namespace DLSSFrameGenEnabler_WinUI3.Services
                     catch { }
                 }
 
+                if (steamInstallPath == null)
+                {
+                    var possibleSteamPaths = new List<string>
+                    {
+                        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86), "Steam"),
+                        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "Steam"),
+                        @"C:\Program Files (x86)\Steam",
+                        @"C:\Program Files\Steam",
+                        @"C:\Steam",
+                        @"D:\Steam",
+                        @"E:\Steam",
+                        @"F:\Steam",
+                        @"G:\Steam"
+                    };
+                    foreach (var p in possibleSteamPaths.Where(Directory.Exists))
+                    {
+                        steamInstallPath = p;
+                        break;
+                    }
+                }
+
                 if (steamInstallPath == null) return paths;
 
                 // Steam安装目录本身就是一个库
                 paths.Add(steamInstallPath);
 
-                // 读取libraryfolders.vdf获取其他库
-                var vdfPath = Path.Combine(steamInstallPath, "steamapps", "libraryfolders.vdf");
-                if (File.Exists(vdfPath))
+                // 旧版 libraryfolders.vdf 在 steamapps 下，新版还会写到 config 下。
+                var vdfPaths = new[]
                 {
-                    var lines = File.ReadAllLines(vdfPath);
-                    foreach (var line in lines)
+                    Path.Combine(steamInstallPath, "steamapps", "libraryfolders.vdf"),
+                    Path.Combine(steamInstallPath, "config", "libraryfolders.vdf")
+                };
+                foreach (var vdfPath in vdfPaths)
+                {
+                    foreach (var path in ReadSteamLibraryPathsFromVdf(vdfPath))
                     {
-                        // 匹配 "path"		"G:\SteamLibrary" 这种格式
-                        var trimmed = line.Trim();
-                        if (trimmed.StartsWith("\"path\"", StringComparison.OrdinalIgnoreCase))
+                        try
                         {
-                            var parts = trimmed.Split(new[] { '\t', ' ' }, StringSplitOptions.RemoveEmptyEntries);
-                            if (parts.Length >= 2)
+                            string normalized = Path.GetFullPath(path);
+                            if (Directory.Exists(normalized) &&
+                                !paths.Contains(normalized, StringComparer.OrdinalIgnoreCase))
                             {
-                                var path = parts[1].Trim('"');
-                                if (!string.IsNullOrEmpty(path) && Directory.Exists(path) && !paths.Contains(path, StringComparer.OrdinalIgnoreCase))
-                                {
-                                    paths.Add(path);
-                                }
+                                paths.Add(normalized);
                             }
                         }
+                        catch { }
                     }
                 }
             }
@@ -396,6 +476,19 @@ namespace DLSSFrameGenEnabler_WinUI3.Services
             RendererInfo renderer = RendererDetector.Detect(exePath, gameRoot);
             bool supportsDX9 = isDx9Manual || renderer.IsDX9;
             bool supportsDX11 = isDx9Manual ? false : renderer.SupportsDX11;
+            HashSet<string> addedPatchFiles = FilePatcher.GetAddedPatchFiles(gameRoot, exeDir);
+            bool nativeFrameGen = !isDx9Manual && supportsDX11 && CheckNativeFrameGenSupport(gameRoot, exeDir, addedPatchFiles);
+            bool nativeDlss = !isDx9Manual && supportsDX11 && CheckNativeDlssSupport(gameRoot, exeDir, addedPatchFiles);
+            bool isCyberpunk2077 = gameName.Contains("Cyberpunk", StringComparison.OrdinalIgnoreCase)
+                || gameName.Contains("赛博朋克", StringComparison.OrdinalIgnoreCase)
+                || Path.GetFileName(exePath ?? "").Equals("Cyberpunk2077.exe", StringComparison.OrdinalIgnoreCase);
+            if (isCyberpunk2077)
+            {
+                // 2077 自带 NVIDIA DLSS 帧生成（Update 2.5 起在 RTX 50 上原生支持多帧生成），
+                // 不能因为旧补丁留下的 nvngx 文件或检测遗漏而被当成“只支持 DLSS”。
+                nativeFrameGen = true;
+                nativeDlss = true;
+            }
             
             var game = new GameInfo
             {
@@ -409,25 +502,25 @@ namespace DLSSFrameGenEnabler_WinUI3.Services
                 IsREEngine = CheckREEngine(gameRoot),
                 Is2077 = gameName.Contains("Cyberpunk", StringComparison.OrdinalIgnoreCase),
                 IsYanYun = gameName.Contains("燕云", StringComparison.OrdinalIgnoreCase) || gameName.Contains("yysls", StringComparison.OrdinalIgnoreCase),
-                SupportsFrameGen = isDx9Manual ? false : (supportsDX11 && CheckNativeFrameGenSupport(gameRoot, exeDir))
+                SupportsFrameGen = nativeFrameGen,
+                SupportsDlss = nativeDlss,
+                NativeSupportChecked = true
             };
             
             // 燕云十六声特殊处理：已知支持多帧生成和DLSS5
             if (game.IsYanYun)
             {
                 game.SupportsFrameGen = true;
+                game.SupportsDlss = true;
                 game.IsDX9 = false;
                 game.SupportsDX11 = true;
             }
 
             // 影之刃零特殊处理：UE5游戏，原生支持DLSS 4.5和多帧生成，即使目录里没有独立dlssg文件也强制识别
-            if (gameName.Contains("影之刃零", StringComparison.OrdinalIgnoreCase) 
-                || gameName.Contains("Phantom Blade Zero", StringComparison.OrdinalIgnoreCase) 
-                || gameName.Contains("PBZ", StringComparison.OrdinalIgnoreCase)
-                || gameRoot.Contains("PBZ", StringComparison.OrdinalIgnoreCase)
-                || exeDir.Contains("PBZ", StringComparison.OrdinalIgnoreCase))
+            if (IsForcedNativeSupportGame(gameName, gameRoot, exeDir))
             {
                 game.SupportsFrameGen = true;
+                game.SupportsDlss = true;
                 game.IsDX9 = false;
                 game.SupportsDX11 = true;
             }
@@ -437,6 +530,7 @@ namespace DLSSFrameGenEnabler_WinUI3.Services
             {
                 // 纯DX9游戏
                 game.SupportsFrameGen = false;
+                game.SupportsDlss = false;
                 game.Dx9Dlss5Enabled = CheckDX9DLSS5Enabled(gameRoot, exeDir);
             }
             else
@@ -775,6 +869,14 @@ namespace DLSSFrameGenEnabler_WinUI3.Services
                 }
             }
 
+            // 巫师3重制版特殊处理：DX12 主程序在 bin\x64_dx12，不能误选 bin\x64 下的 DX11 版。
+            string? witcherDx12Exe = FindWitcher3Dx12Exe(gamePath, exeFile);
+            if (!string.IsNullOrEmpty(witcherDx12Exe))
+            {
+                exeDir = Path.GetDirectoryName(witcherDx12Exe) ?? exeDir;
+                exeFile = witcherDx12Exe;
+            }
+
             // 007 First Light特殊处理（exe在Retail目录下）
             if (is007FirstLight)
             {
@@ -790,13 +892,22 @@ namespace DLSSFrameGenEnabler_WinUI3.Services
             RendererInfo renderer = RendererDetector.Detect(exeFile ?? Path.Combine(exeDir, gameName + ".exe"), gamePath);
             bool supportsDX9 = renderer.IsDX9;
             bool supportsDX11 = renderer.SupportsDX11;
-            // 只有游戏目录中有 nvngx_dlssg.dll 文件才允许开启多帧生成（游戏原生支持帧生成）
-            var supportsFrameGen = supportsDX11 && CheckNativeFrameGenSupport(gamePath, exeDir);
+            HashSet<string> addedPatchFiles = FilePatcher.GetAddedPatchFiles(gamePath, exeDir);
+            bool supportsFrameGen = supportsDX11 && CheckNativeFrameGenSupport(gamePath, exeDir, addedPatchFiles);
+            bool supportsDlss = supportsDX11 && CheckNativeDlssSupport(gamePath, exeDir, addedPatchFiles);
+            if (is2077)
+            {
+                // 2077 原生带 NVIDIA DLSS 帧生成（RTX 50 上还有原生多帧生成），始终按原生帧生成游戏处理，
+                // 走仅部署 MFGUnlocker 代理 DLL 的路径，不部署 RTXMFG-Streamline 场景流包。
+                supportsFrameGen = true;
+                supportsDlss = true;
+            }
             
             // 燕云十六声特殊处理：已知支持多帧生成和DLSS5
             if (isYanYun)
             {
                 supportsFrameGen = true;
+                supportsDlss = true;
                 supportsDX9 = false;
                 supportsDX11 = true;
                 renderer.Api = "DX11 / DX12";
@@ -831,25 +942,26 @@ namespace DLSSFrameGenEnabler_WinUI3.Services
                 IsSourceEngine = renderer.IsSourceEngine,
                 Is2077 = is2077,
                 IsYanYun = isYanYun,
-                SupportsFrameGen = supportsFrameGen
+                SupportsFrameGen = supportsFrameGen,
+                SupportsDlss = supportsDlss,
+                NativeSupportChecked = true
             };
 
             // 影之刃零特殊处理：UE5游戏，原生支持DLSS 4.5和多帧生成，即使目录里没有独立dlssg文件也强制识别
-            if (gameName.Contains("影之刃零", StringComparison.OrdinalIgnoreCase) 
-                || gameName.Contains("Phantom Blade Zero", StringComparison.OrdinalIgnoreCase) 
-                || gameName.Contains("PBZ", StringComparison.OrdinalIgnoreCase)
-                || gamePath.Contains("PBZ", StringComparison.OrdinalIgnoreCase)
-                || exeDir.Contains("PBZ", StringComparison.OrdinalIgnoreCase))
+            if (IsForcedNativeSupportGame(gameName, gamePath, exeDir))
             {
                 game.SupportsFrameGen = true;
+                game.SupportsDlss = true;
                 game.IsDX9 = false;
                 game.SupportsDX11 = true;
             }
 
             // 自动检测游戏是否已开启补丁
-            if (!supportsDX11)
+            if (!game.SupportsDX11)
             {
                 // 纯DX9游戏
+                game.SupportsFrameGen = false;
+                game.SupportsDlss = false;
                 game.Dx9Dlss5Enabled = CheckDX9DLSS5Enabled(gamePath, exeDir);
             }
             else
@@ -862,6 +974,65 @@ namespace DLSSFrameGenEnabler_WinUI3.Services
             }
 
             return game;
+        }
+
+        /// <summary>
+        /// 查找《巫师3：狂猎》重制版（DX12）主程序：&lt;游戏根&gt;\bin\x64_dx12\witcher3.exe。
+        /// 经典 DX11 版没有 x64_dx12 目录，返回 null。
+        /// </summary>
+        public static string? FindWitcher3Dx12Exe(string? gamePath, string? currentExePath = null)
+        {
+            try
+            {
+                if (!string.IsNullOrWhiteSpace(currentExePath))
+                {
+                    string currentDir = Path.GetDirectoryName(currentExePath) ?? "";
+                    if (Path.GetFileName(currentDir).Equals("x64_dx12", StringComparison.OrdinalIgnoreCase)
+                        && Path.GetFileName(currentExePath).Equals("witcher3.exe", StringComparison.OrdinalIgnoreCase)
+                        && File.Exists(currentExePath))
+                    {
+                        return currentExePath;
+                    }
+                }
+
+                if (string.IsNullOrWhiteSpace(gamePath))
+                {
+                    return null;
+                }
+
+                string trimmed = gamePath.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+                // 用户手动选择的就是 bin\x64_dx12\witcher3.exe 所在目录
+                if (Path.GetFileName(trimmed).Equals("x64_dx12", StringComparison.OrdinalIgnoreCase))
+                {
+                    string direct = Path.Combine(trimmed, "witcher3.exe");
+                    if (File.Exists(direct)) return direct;
+                }
+
+                // 标准游戏根目录
+                string fromRoot = Path.Combine(trimmed, "bin", "x64_dx12", "witcher3.exe");
+                if (File.Exists(fromRoot)) return fromRoot;
+
+                // GamePath 记录成 bin\x64 或 bin 时，向上回溯到游戏根目录
+                DirectoryInfo? dirInfo = new DirectoryInfo(trimmed);
+                if (dirInfo.Name.Equals("bin", StringComparison.OrdinalIgnoreCase))
+                {
+                    dirInfo = dirInfo.Parent;
+                }
+                else if (dirInfo.Name.Equals("x64", StringComparison.OrdinalIgnoreCase)
+                         || dirInfo.Name.Equals("x64_dx12", StringComparison.OrdinalIgnoreCase))
+                {
+                    dirInfo = dirInfo.Parent?.Parent;
+                }
+                if (dirInfo != null)
+                {
+                    string fromParent = Path.Combine(dirInfo.FullName, "bin", "x64_dx12", "witcher3.exe");
+                    if (File.Exists(fromParent)) return fromParent;
+                }
+            }
+            catch
+            {
+            }
+            return null;
         }
 
         // 查找游戏真正运行exe目录
@@ -998,6 +1169,10 @@ namespace DLSSFrameGenEnabler_WinUI3.Services
 
             // ========== 根目录有exe（很多老游戏、独立游戏） ==========
             if (FindGameExe(gamePath) != null) return gamePath;
+
+            // ========== 巫师3重制版：优先 DX12 主程序（bin\x64_dx12） ==========
+            var witcher3Dx12Dir = Path.Combine(gamePath, "bin", "x64_dx12");
+            if (Directory.Exists(witcher3Dx12Dir) && FindGameExe(witcher3Dx12Dir) != null) return witcher3Dx12Dir;
 
             // ========== bin目录（DX9游戏、一些老游戏） ==========
             var binDir = Path.Combine(gamePath, "bin");
@@ -1252,87 +1427,254 @@ namespace DLSSFrameGenEnabler_WinUI3.Services
             catch { return false; }
         }
 
+        // 影之刃零 / PBZ 等已确认原生支持 DLSS + 多帧生成，但目录里不一定有独立 dlssg 文件
+        private static bool IsForcedNativeSupportGame(string gameName, string gamePath, string exeDir)
+        {
+            gameName ??= "";
+            gamePath ??= "";
+            exeDir ??= "";
+            return gameName.Contains("影之刃零", StringComparison.OrdinalIgnoreCase)
+                || gameName.Contains("Phantom Blade Zero", StringComparison.OrdinalIgnoreCase)
+                || gameName.Contains("PBZ", StringComparison.OrdinalIgnoreCase)
+                || gamePath.Contains("PBZ", StringComparison.OrdinalIgnoreCase)
+                || exeDir.Contains("PBZ", StringComparison.OrdinalIgnoreCase)
+                || gameName.Contains("燕云", StringComparison.OrdinalIgnoreCase)
+                || gameName.Contains("yysls", StringComparison.OrdinalIgnoreCase)
+                || gamePath.Contains("yysls", StringComparison.OrdinalIgnoreCase)
+                || exeDir.Contains("yysls", StringComparison.OrdinalIgnoreCase);
+        }
+
+        /// <summary>
+        /// 重新检测游戏的原生 DLSS / 多帧生成支持（排除本工具自己安装进去的补丁 DLL）。
+        /// 用于旧存档迁移，也可在游戏目录变化后主动刷新。
+        /// </summary>
+        public static void RefreshNativeSupport(GameInfo game)
+        {
+            if (game == null) return;
+            try
+            {
+                string gamePath = game.GamePath ?? "";
+                string exeDir = !string.IsNullOrEmpty(game.ExePath) ? (Path.GetDirectoryName(game.ExePath) ?? "") : "";
+                bool isCyberpunk2077 = game.Is2077
+                    || game.Name.Contains("Cyberpunk", StringComparison.OrdinalIgnoreCase)
+                    || game.Name.Contains("赛博朋克", StringComparison.OrdinalIgnoreCase)
+                    || Path.GetFileName(game.ExePath ?? "").Equals("Cyberpunk2077.exe", StringComparison.OrdinalIgnoreCase);
+                bool forced = game.IsYanYun || isCyberpunk2077 || IsForcedNativeSupportGame(game.Name, gamePath, exeDir);
+                bool hasPath = (!string.IsNullOrEmpty(gamePath) && Directory.Exists(gamePath))
+                    || (!string.IsNullOrEmpty(exeDir) && Directory.Exists(exeDir));
+                if (hasPath)
+                {
+                    string gameRoot = (!string.IsNullOrEmpty(gamePath) && Directory.Exists(gamePath)) ? gamePath : exeDir;
+                    HashSet<string> addedFiles = FilePatcher.GetAddedPatchFiles(gameRoot, exeDir);
+                    bool nativeFrame = CheckNativeFrameGenSupport(gameRoot, exeDir, addedFiles);
+                    bool nativeDlss = CheckNativeDlssSupport(gameRoot, exeDir, addedFiles);
+                    if (forced)
+                    {
+                        nativeFrame = true;
+                        nativeDlss = true;
+                    }
+                    if (!game.SupportsDX11 && !forced)
+                    {
+                        nativeFrame = false;
+                        nativeDlss = false;
+                    }
+                    game.SupportsFrameGen = nativeFrame;
+                    game.SupportsDlss = nativeDlss;
+                }
+                else if (forced)
+                {
+                    game.SupportsFrameGen = true;
+                    game.SupportsDlss = true;
+                }
+            }
+            catch { }
+            finally
+            {
+                game.NativeSupportChecked = true;
+            }
+        }
+
         // 检测游戏是否原生支持多帧生成（游戏目录中是否有 nvngx_dlssg.dll 文件）
-        // 检测游戏是否原生支持多帧生成（游戏目录中是否有 nvngx_dlssg.dll 文件）
-        public static bool CheckNativeFrameGenSupport(string gamePath, string exeDir)
+        public static bool CheckNativeFrameGenSupport(string gamePath, string exeDir, HashSet<string>? addedFiles = null)
         {
             try
             {
                 const string targetFile = "nvngx_dlssg.dll";
+                string[] streamlineFrameGenFiles = new[] { targetFile, "sl.dlss_g.dll" };
                 
-                // 1. 先检查exe目录下是否有 nvngx_dlssg.dll
+                // 1. 先检查exe目录下是否有 nvngx_dlssg.dll 或 Streamline 的 sl.dlss_g.dll（网络版/Streamline 游戏）
                 if (!string.IsNullOrEmpty(exeDir) && Directory.Exists(exeDir))
                 {
-                    if (File.Exists(Path.Combine(exeDir, targetFile)))
+                    foreach (string candidate in streamlineFrameGenFiles)
+                    {
+                        if (HasNativeFileAtDepth(exeDir, candidate, addedFiles, 1, 3))
+                        {
+                            return true;
+                        }
+                    }
+                }
+                
+                // 2. 在游戏最根目录下搜索，深度15层
+                string rootDir = ResolveNativeSearchRoot(gamePath, exeDir);
+                if (string.IsNullOrEmpty(rootDir) || !Directory.Exists(rootDir))
+                {
+                    return false;
+                }
+                foreach (string candidate in streamlineFrameGenFiles)
+                {
+                    if (HasNativeFileAtDepth(rootDir, candidate, addedFiles, 1, 15))
                     {
                         return true;
                     }
                 }
-                
-                // 2. 精准判断游戏最根目录
-                string rootDir = exeDir;
-                // 优先使用gamePath（用户手动指定的游戏根目录）
-                if (!string.IsNullOrEmpty(gamePath) && Directory.Exists(gamePath))
-                {
-                    rootDir = gamePath;
-                }
-                else if (!string.IsNullOrEmpty(exeDir) && Directory.Exists(exeDir))
-                {
-                    // 从exe目录往上找，精准判断游戏最根目录
-                    string checkDir = exeDir;
-                    string bestRoot = exeDir;
-                    for (int i = 0; i < 8; i++) // 最多往上找8层
-                    {
-                        var parent = Directory.GetParent(checkDir);
-                        if (parent == null || parent.FullName == checkDir) break;
-                        // 检查是否是盘符根目录，如果是就停止（不能回到盘符）
-                        if (parent.FullName.Length <= 3) break;
-                        checkDir = parent.FullName;
-                        // 判断是否是游戏最根目录：包含Engine目录（UE引擎游戏）
-                        if (Directory.Exists(Path.Combine(checkDir, "Engine")))
-                        {
-                            bestRoot = checkDir;
-                            break;
-                        }
-                        // 或者包含多个游戏特征目录（Content、Data、Binaries等）
-                        int featureCount = 0;
-                        string[] gameFeatures = { "Content", "content", "Data", "data", "Binaries", "binaries", "Retail", "retail", "Game", "game" };
-                        foreach (var feature in gameFeatures)
-                        {
-                            if (Directory.Exists(Path.Combine(checkDir, feature))) featureCount++;
-                        }
-                        if (featureCount >= 2)
-                        {
-                            bestRoot = checkDir;
-                            break;
-                        }
-                        // 或者有大于5MB的exe（游戏启动器通常在根目录）
-                        try
-                        {
-                            foreach (var f in Directory.GetFiles(checkDir, "*.exe", SearchOption.TopDirectoryOnly))
-                            {
-                                if (new FileInfo(f).Length > 5 * 1024 * 1024)
-                                {
-                                    bestRoot = checkDir;
-                                    break;
-                                }
-                            }
-                        }
-                        catch { }
-                    }
-                    rootDir = bestRoot;
-                }
-                
-                // 3. 在游戏最根目录下搜索，深度15层
-                var found = GetFilesWithDepthLimit(rootDir, targetFile, 15);
-                if (found.Length > 0)
-                {
-                    return true;
-                }
-                
                 return false;
             }
             catch { return false; }
+        }
+
+        // 检测游戏是否原生支持 DLSS（存在原生 nvngx_dlss.dll / sl.dlss.dll，或原生支持帧生成）
+        public static bool CheckNativeDlssSupport(string gamePath, string exeDir, HashSet<string>? addedFiles = null)
+        {
+            try
+            {
+                if (CheckNativeFrameGenSupport(gamePath, exeDir, addedFiles))
+                {
+                    return true;
+                }
+                string[] candidates = new[] { "nvngx_dlss.dll", "sl.dlss.dll" };
+                if (!string.IsNullOrEmpty(exeDir) && Directory.Exists(exeDir))
+                {
+                    foreach (string name in candidates)
+                    {
+                        if (HasNativeFileAtDepth(exeDir, name, addedFiles, 1, 1))
+                        {
+                            return true;
+                        }
+                    }
+                }
+                string rootDir = ResolveNativeSearchRoot(gamePath, exeDir);
+                if (string.IsNullOrEmpty(rootDir) || !Directory.Exists(rootDir))
+                {
+                    return false;
+                }
+                foreach (string name in candidates)
+                {
+                    if (HasNativeFileAtDepth(rootDir, name, addedFiles, 1, 15))
+                    {
+                        return true;
+                    }
+                }
+                return false;
+            }
+            catch { return false; }
+        }
+
+        private static string ResolveNativeSearchRoot(string gamePath, string exeDir)
+        {
+            // 优先使用gamePath（用户手动指定的游戏根目录）
+            if (!string.IsNullOrEmpty(gamePath) && Directory.Exists(gamePath))
+            {
+                return gamePath;
+            }
+            if (string.IsNullOrEmpty(exeDir) || !Directory.Exists(exeDir))
+            {
+                return exeDir ?? "";
+            }
+            // 从exe目录往上找，精准判断游戏最根目录
+            string checkDir = exeDir;
+            string bestRoot = exeDir;
+            for (int i = 0; i < 8; i++) // 最多往上找8层
+            {
+                var parent = Directory.GetParent(checkDir);
+                if (parent == null || parent.FullName == checkDir) break;
+                // 检查是否是盘符根目录，如果是就停止（不能回到盘符）
+                if (parent.FullName.Length <= 3) break;
+                checkDir = parent.FullName;
+                // 判断是否是游戏最根目录：包含Engine目录（UE引擎游戏）
+                if (Directory.Exists(Path.Combine(checkDir, "Engine")))
+                {
+                    bestRoot = checkDir;
+                    break;
+                }
+                // 或者包含多个游戏特征目录（Content、Data、Binaries等）
+                int featureCount = 0;
+                string[] gameFeatures = { "Content", "content", "Data", "data", "Binaries", "binaries", "Retail", "retail", "Game", "game" };
+                foreach (var feature in gameFeatures)
+                {
+                    if (Directory.Exists(Path.Combine(checkDir, feature))) featureCount++;
+                }
+                if (featureCount >= 2)
+                {
+                    bestRoot = checkDir;
+                    break;
+                }
+                // 或者有大于5MB的exe（游戏启动器通常在根目录）
+                try
+                {
+                    foreach (var f in Directory.GetFiles(checkDir, "*.exe", SearchOption.TopDirectoryOnly))
+                    {
+                        if (new FileInfo(f).Length > 5 * 1024 * 1024)
+                        {
+                            bestRoot = checkDir;
+                            break;
+                        }
+                    }
+                }
+                catch { }
+            }
+            return bestRoot;
+        }
+
+        private static bool IsAddedPatchFile(string path, HashSet<string>? addedFiles)
+        {
+            if (addedFiles == null || addedFiles.Count == 0)
+            {
+                return false;
+            }
+            try
+            {
+                return addedFiles.Contains(Path.GetFullPath(path));
+            }
+            catch
+            {
+                return addedFiles.Contains(path);
+            }
+        }
+
+        // 深度受限查找原生 DLL，找到第一个未被本工具 backup 记录为“新增”的文件就立即返回
+        private static bool HasNativeFileAtDepth(string dir, string fileName, HashSet<string>? addedFiles, int currentDepth, int maxDepth)
+        {
+            if (string.IsNullOrEmpty(dir) || !Directory.Exists(dir))
+            {
+                return false;
+            }
+            try
+            {
+                foreach (string f in Directory.EnumerateFiles(dir, fileName, SearchOption.TopDirectoryOnly))
+                {
+                    if (!IsAddedPatchFile(f, addedFiles))
+                    {
+                        return true;
+                    }
+                }
+            }
+            catch { }
+            if (currentDepth >= maxDepth)
+            {
+                return false;
+            }
+            try
+            {
+                foreach (string sub in Directory.EnumerateDirectories(dir))
+                {
+                    if (HasNativeFileAtDepth(sub, fileName, addedFiles, currentDepth + 1, maxDepth))
+                    {
+                        return true;
+                    }
+                }
+            }
+            catch { }
+            return false;
         }
 
         public static bool CheckFrameGenEnabled(string gamePath, string exeDir)

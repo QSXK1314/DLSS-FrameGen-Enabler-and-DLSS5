@@ -11,6 +11,7 @@ using System.Net.Http;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Runtime.InteropServices;
+using System.Security.Cryptography;
 using System.Security.Principal;
 using System.Text;
 using System.Text.Json;
@@ -27,7 +28,7 @@ namespace WebUI.Stable;
 
 /// <summary>
 /// WebUI 稳定版宿主：无边框窗口 + WebView2 铺满，界面全部由 HTML/CSS/JS 绘制。
-/// 列表数据单独存在 games_webui.json，首次从正式列表复制，不写正式 games.json。
+/// 列表数据单独存在 games_webui.json，首次从正式列表读取，不写正式 games.json。
 /// </summary>
 public class MainForm : Form
 {
@@ -60,6 +61,16 @@ public class MainForm : Form
     private readonly string _installRoot;
     private readonly Dictionary<string, LaunchPadDownloadJob> _hsfLaunchPadJobs =
         new Dictionary<string, LaunchPadDownloadJob>();
+    private readonly object _modBadgeLock = new object();
+    private Dictionary<string, GameModBadges> _modBadges =
+        new Dictionary<string, GameModBadges>(StringComparer.OrdinalIgnoreCase);
+    private int _modBadgeRefreshSeq;
+
+    private sealed class GameModBadges
+    {
+        public bool Hsf;
+        public bool SmoothMotion;
+    }
     private readonly System.Windows.Forms.Timer _windowAnimTimer = new System.Windows.Forms.Timer();
     private readonly System.Windows.Forms.Timer _captureLifecycleTimer = new System.Windows.Forms.Timer();
     private DateTime _windowAnimStart;
@@ -405,6 +416,7 @@ public class MainForm : Form
                     return;
                 }
                 PushGames();
+                _ = RefreshModBadgesAsync();
                 if (_demoDialogMode)
                 {
                     _ = DemoDialogAsync();
@@ -517,7 +529,22 @@ public class MainForm : Form
                         }
                     }
                     _games.AddRange(unique);
-                    if (unique.Count != originalCount)
+                    // 旧存档没有原生 DLSS 标记：启动时迁移一次，按当前目录重新识别原生支持
+                    bool supportChanged = false;
+                    foreach (GameInfo g in _games)
+                    {
+                        if (!g.NativeSupportChecked)
+                        {
+                            bool oldFrame = g.SupportsFrameGen;
+                            bool oldDlss = g.SupportsDlss;
+                            GameScanner.RefreshNativeSupport(g);
+                            if (oldFrame != g.SupportsFrameGen || oldDlss != g.SupportsDlss)
+                            {
+                                supportChanged = true;
+                            }
+                        }
+                    }
+                    if (unique.Count != originalCount || supportChanged)
                     {
                         SaveGames();
                     }
@@ -847,6 +874,7 @@ public class MainForm : Form
         public string TargetPath { get; set; } = "";
         public string PartialPath { get; set; } = "";
         public string ReleaseVersion { get; set; } = "";
+        public string Sha256 { get; set; } = "";
         public long TotalBytes { get; set; }
         public long DownloadedBytes { get; set; }
         public DateTime StartedAt { get; set; } = DateTime.UtcNow;
@@ -998,13 +1026,6 @@ public class MainForm : Form
             return;
         }
 
-        // 与正式版 UpdateButtonStates 一致：不支持多帧生成且未开启时禁止安装
-        if (op == "frame" && !game.SupportsFrameGen && !game.FrameGenEnabled)
-        {
-            PostStatus("这个游戏不支持多帧生成：目录里没有检测到 DLSS / 帧生成特征");
-            return;
-        }
-
         _busy = true;
         try
         {
@@ -1024,6 +1045,10 @@ public class MainForm : Form
             {
                 await OpenSm86ConfigAsync(game);
             }
+            else if (op == "repairGraphics")
+            {
+                await RepairGraphicsOptionsAsync(game);
+            }
         }
         catch (Exception ex)
         {
@@ -1035,6 +1060,150 @@ public class MainForm : Form
         {
             _busy = false;
         }
+    }
+
+    private async Task RepairGraphicsOptionsAsync(GameInfo game)
+    {
+        GraphicsRepairKind kind = GraphicsOptionsRepairService.GetKind(game);
+        if (kind == GraphicsRepairKind.None)
+        {
+            PostStatus("该游戏暂不支持一键修复显卡选项");
+            return;
+        }
+
+        if (ProcessDetector.IsGameRunning(game.ExePath))
+        {
+            await ShowChoiceAsync(
+                Lang("请先退出游戏", "Exit the Game First"),
+                Lang("检测到游戏正在运行。请先完全退出游戏（包括启动器后台进程），再执行一键修复。",
+                    "The game is running. Fully exit the game (including launcher processes) before repairing graphics options."),
+                new List<(string, string, string)>
+                {
+                    ("ok", Lang("知道了", "OK"), "")
+                });
+            return;
+        }
+
+        bool is2077 = kind == GraphicsRepairKind.Cyberpunk2077;
+        string title = Lang("一键修复显卡选项", "Repair Graphics Options");
+        string text = is2077
+            ? Lang(
+                "将修复《赛博朋克2077》的 NVIDIA DLSS / 帧生成选项：\n\n" +
+                "1. 备份并重置玩家设置文件 UserSettings.json（画质、按键等会恢复默认，不影响存档）；\n" +
+                "2. 还原 DFGE 多帧生成补丁，并移走残留的 DLSS/FSR 覆盖文件；\n" +
+                "3. 修复完成后启动游戏一次生成默认设置，直接退出后再次启动即可检查选项。\n\n" +
+                "确定继续吗？",
+                "This will repair NVIDIA DLSS / Frame Generation options for Cyberpunk 2077:\n\n" +
+                "1. Back up and reset UserSettings.json (graphics and key bindings reset, saves untouched);\n" +
+                "2. Restore the DFGE frame generation patch and quarantine leftover DLSS/FSR override files;\n" +
+                "3. Launch the game once to regenerate default settings, exit, then relaunch to check the options.\n\nContinue?")
+            : Lang(
+                "将修复《巫师3：狂猎 重制版》的 NVIDIA DLSS / 帧生成选项：\n\n" +
+                "1. 备份并重置设置文件 dx12user.settings 和 user.settings（画质、按键等会恢复默认，不影响存档）；\n" +
+                "2. 还原 DFGE 多帧生成补丁，并移走残留的 DLSS/FSR 覆盖文件；\n" +
+                "3. 自动切换为 DX12 主程序 bin\\x64_dx12\\witcher3.exe；启动游戏一次生成默认设置，直接退出后再次启动即可检查选项。\n\n" +
+                "确定继续吗？",
+                "This will repair NVIDIA DLSS / Frame Generation options for The Witcher 3 Remastered:\n\n" +
+                "1. Back up and reset dx12user.settings and user.settings (graphics and key bindings reset, saves untouched);\n" +
+                "2. Restore the DFGE frame generation patch and quarantine leftover DLSS/FSR override files;\n" +
+                "3. Switch to the DX12 executable bin\\x64_dx12\\witcher3.exe; launch once to regenerate settings, exit, then relaunch.\n\nContinue?");
+
+        string? confirm = await ShowChoiceAsync(title, text, new List<(string, string, string)>
+        {
+            ("yes", Lang("开始修复", "Start Repair"), Lang("自动备份并执行修复", "Back up and repair automatically")),
+            ("no", Lang("取消", "Cancel"), Lang("保持现状", "Keep everything as is"))
+        });
+        if (confirm != "yes")
+        {
+            return;
+        }
+
+        ShowProgress(Lang("正在修复显卡选项…", "Repairing graphics options…"));
+        GraphicsRepairResult result = await Task.Run(() => GraphicsOptionsRepairService.Repair(game));
+        HideProgress();
+
+        if (!string.IsNullOrWhiteSpace(result.UpdatedExePath)
+            && !string.Equals(result.UpdatedExePath, game.ExePath, StringComparison.OrdinalIgnoreCase))
+        {
+            game.ExePath = result.UpdatedExePath!;
+        }
+        if (result.DfgeRestoreAttempted && result.DfgeRestored)
+        {
+            game.FrameGenEnabled = false;
+            game.FrameGenMode = "";
+        }
+        SaveGames();
+        PushGames();
+        PostSettings();
+        _ = RefreshModBadgesAsync();
+
+        PostStatus(result.Success ? "显卡选项修复完成" : "显卡选项修复未完成");
+        string summary = BuildGraphicsRepairSummary(result);
+        string? next = await ShowChoiceAsync(
+            Lang(result.Success ? "显卡选项修复完成" : "显卡选项修复未完成", result.Success ? "Graphics Options Repaired" : "Graphics Repair Incomplete"),
+            summary,
+            new List<(string, string, string)>
+            {
+                ("launch", Lang("立即启动游戏", "Launch Game"), Lang("启动一次生成默认设置后退出，再重新启动", "Launch once to regenerate settings, then exit and relaunch")),
+                ("ok", Lang("稍后手动启动", "Later"), Lang("关闭窗口，稍后自己启动游戏", "Close this dialog and launch the game later"))
+            });
+
+        if (result.Success && next == "launch")
+        {
+            LaunchGame(game);
+        }
+    }
+
+    private static string BuildGraphicsRepairSummary(GraphicsRepairResult result)
+    {
+        List<string> lines = new List<string>();
+        bool en = Translator.IsEnglish;
+        if (!result.Success && !string.IsNullOrWhiteSpace(result.Error))
+        {
+            lines.Add((en ? "Error: " : "错误：") + result.Error);
+        }
+        if (result.ResetFiles.Count > 0)
+        {
+            lines.Add(en
+                ? "· Backed up and reset settings: " + string.Join(", ", result.ResetFiles)
+                : "· 已备份并重置设置：" + string.Join("、", result.ResetFiles));
+        }
+        else
+        {
+            lines.Add(en
+                ? "· No existing settings file found; the game will recreate defaults."
+                : "· 未发现原有设置文件，游戏下次启动会自动生成默认设置。");
+        }
+        if (result.DfgeRestoreAttempted)
+        {
+            lines.Add(result.DfgeRestored
+                ? (en ? "· Restored the DFGE frame generation patch." : "· 已还原 DFGE 多帧生成补丁。")
+                : (en ? "· DFGE patch restore was incomplete." : "· DFGE 多帧生成补丁还原未完成。"));
+        }
+        if (result.QuarantinedItems.Count > 0)
+        {
+            lines.Add((en ? "· Quarantined leftovers: " : "· 已移走残留覆盖项：") + string.Join(", ", result.QuarantinedItems));
+        }
+        if (!string.IsNullOrWhiteSpace(result.UpdatedExePath))
+        {
+            lines.Add((en ? "· Switched to DX12 executable: " : "· 已切换为 DX12 主程序：") + result.UpdatedExePath);
+        }
+        foreach (string warning in result.Warnings)
+        {
+            lines.Add((en ? "· Note: " : "· 提示：") + warning);
+        }
+        if (!string.IsNullOrWhiteSpace(result.BackupDir))
+        {
+            lines.Add((en ? "· Backup folder: " : "· 备份位置：") + result.BackupDir);
+        }
+        if (result.Success)
+        {
+            lines.Add("");
+            lines.Add(en
+                ? "Next: launch the game once and reach the main menu, then exit without changing graphics settings. Launch again, enable DLSS Super Resolution first, apply/exit, then enable Frame Generation."
+                : "下一步：先启动游戏一次，进入主菜单后直接退出（不要改画质设置）；再次启动游戏，进入设置先开启 DLSS 超分，应用或退出后再开启帧生成。");
+        }
+        return string.Join("\n", lines);
     }
 
     private async Task ToggleFrameGenAsync(GameInfo game)
@@ -1067,7 +1236,26 @@ public class MainForm : Form
             }
             else
             {
-                PostStatus("还原失败，可能没有找到备份记录");
+                PostStatus("还原失败：没有找到备份记录，或有补丁文件被占用。请先完全关闭游戏（包括 UnityCrashHandler64 等残留进程）后再点一次还原");
+            }
+            return;
+        }
+
+        // 只有原生支持多帧生成的游戏才能选择经典 / SM86；只支持 DLSS 或不支持 DLSS 的游戏只能使用 MFG 方案
+        if (!game.SupportsFrameGen)
+        {
+            string? mfgOnly = await ShowChoiceAsync(
+                Lang("安装 MFG 多帧生成", "Install MFG Frame Generation"),
+                Lang("该游戏没有原生多帧生成，只能选择 MFG 方案，不能使用 SM86 方案。将按 MFGUnlocker 1.8.1 官方结构安装（version.dll + RTXMFG-Streamline 场景流，不再覆盖游戏原生 DLSS 模型文件），确定继续吗？",
+                    "This game has no native Frame Generation and can only use the MFG scheme; SM86 is not available. The official MFG 1.8.1 layout will be installed (version.dll + RTXMFG-Streamline scene feed, without overwriting native DLSS model files). Continue?"),
+                new List<(string, string, string)>
+                {
+                    ("mfg", Lang("安装 MFG 方案", "Install MFG scheme"), Lang("部署 MFG 1.8.1 官方文件（version.dll + RTXMFG-Streamline）", "Deploy official MFG 1.8.1 files (version.dll + RTXMFG-Streamline)")),
+                    ("no", Lang("取消", "Cancel"), Lang("保持现状", "Keep everything as is"))
+                });
+            if (mfgOnly == "mfg")
+            {
+                await InstallMfgFrameGenAsync(game);
             }
             return;
         }
@@ -1110,7 +1298,7 @@ public class MainForm : Form
             Lang("MFG 方案与 SM86 方案只能二选一开启", "MFG and SM86 can only be enabled one at a time"),
             new List<(string, string, string)>
             {
-                ("mfg", Lang("MFG 方案", "MFG scheme"), Lang("画质与帧率比较均衡，会替换游戏原文件", "Balanced image quality and frame rate; replaces original game files")),
+                ("mfg", Lang("MFG 方案", "MFG scheme"), Lang("画质与帧率比较均衡，原生多帧生成游戏只部署 MFGUnlocker DLL", "Balanced image quality and frame rate; native Frame Gen games only receive the MFGUnlocker DLL")),
                 ("sm86", Lang("SM86 方案（推荐）", "SM86 scheme (recommended)"), Lang("不替换游戏原文件，附带内核优化，可自由搭配 DLSS 超分 + XeSS 补帧", "Does not replace original files, includes kernel optimizations, and can pair DLSS upscaling with XeSS frame generation"))
             });
         if (method == null)
@@ -1120,39 +1308,7 @@ public class MainForm : Form
 
         if (method == "mfg")
         {
-            // 旧版安装识别：安装选项已不再提供 2.0.0，这里只拦住旧配置直接叠 MFG。
-            if (game.Dlss5Enabled && game.GitcVersion == "2.0.0")
-            {
-                string? warn = await ShowChoiceAsync(
-                    Lang("兼容性提醒", "Compatibility warning"),
-                    Lang("检测到旧版 GITC DLSS5 安装。旧版与 MFG 方案同时开启会导致游戏崩溃，建议先还原 DLSS5 并重装 2.1.0，或改用 SM86 方案。仍要继续安装 MFG 吗？",
-                        "A legacy GITC DLSS5 installation was detected. Enabling MFG with it will crash the game. Restore DLSS5 and install 2.1.0, or switch to the SM86 scheme. Continue installing MFG anyway?"),
-                    new List<(string, string, string)>
-                    {
-                        ("go", Lang("仍要继续", "Continue anyway"), Lang("自行承担崩溃风险", "You accept the crash risk")),
-                        ("no", Lang("取消安装", "Cancel"), Lang("返回列表", "Return to the list"))
-                    });
-                if (warn != "go")
-                {
-                    return;
-                }
-            }
-
-            ShowProgress(Lang("正在安装 MFG 多帧生成…", "Installing MFG frame generation…"));
-            bool ok = await Task.Run(() => FilePatcher.InstallAdvancedFrameGen(game));
-            HideProgress();
-            if (ok)
-            {
-                game.FrameGenEnabled = true;
-                SaveGames();
-                PushGames();
-                PostSettings();
-                PostStatus("MFG 多帧生成安装完成");
-            }
-            else
-            {
-                PostStatus("安装失败，请检查游戏目录权限");
-            }
+            await InstallMfgFrameGenAsync(game);
         }
         else if (method == "sm86")
         {
@@ -1171,6 +1327,89 @@ public class MainForm : Form
             {
                 PostStatus("安装失败，请检查游戏目录权限");
             }
+        }
+    }
+
+    private async Task InstallMfgFrameGenAsync(GameInfo game)
+    {
+        // 旧版安装识别：安装选项已不再提供 2.0.0，这里只拦住旧配置直接叠 MFG。
+        if (game.Dlss5Enabled && game.GitcVersion == "2.0.0")
+        {
+            string? warn = await ShowChoiceAsync(
+                Lang("兼容性提醒", "Compatibility warning"),
+                Lang("检测到旧版 GITC DLSS5 安装。旧版与 MFG 方案同时开启会导致游戏崩溃，建议先还原 DLSS5 并重装 2.1.0。仍要继续安装 MFG 吗？",
+                    "A legacy GITC DLSS5 installation was detected. Enabling MFG with it will crash the game. Restore DLSS5 and install 2.1.0. Continue installing MFG anyway?"),
+                new List<(string, string, string)>
+                {
+                    ("go", Lang("仍要继续", "Continue anyway"), Lang("自行承担崩溃风险", "You accept the crash risk")),
+                    ("no", Lang("取消安装", "Cancel"), Lang("返回列表", "Return to the list"))
+                });
+            if (warn != "go")
+            {
+                return;
+            }
+        }
+
+        bool smoothMotionDisabled = false;
+        try
+        {
+            SmoothMotionNvapi.ProbeResult smProbe = await Task.Run(() => SmoothMotionNvapi.Probe());
+            if (smProbe.Available && smProbe.SmoothMotionSupported)
+            {
+                List<SmoothMotionNvapi.GameState> smStates = await Task.Run(() =>
+                    SmoothMotionNvapi.ReadGames(new[]
+                    {
+                        new SmoothMotionNvapi.GameRef { Exe = game.ExePath, Name = game.Name }
+                    }));
+                SmoothMotionNvapi.GameState? smState = smStates.FirstOrDefault();
+                if (smState != null && smState.Enabled)
+                {
+                    string? smChoice = await ShowChoiceAsync(
+                        Lang("检测到 Smooth Motion 冲突", "Smooth Motion conflict detected"),
+                        Lang(
+                            "NVIDIA App 的“平滑运动 (Smooth Motion)”已对《" + game.Name + "》开启。Smooth Motion 与 MFG 多帧生成同时开启会在启动游戏时崩溃。\n\n是否关闭该游戏的 Smooth Motion 并继续安装 MFG？",
+                            "NVIDIA App Smooth Motion is enabled for \"" + game.Name + "\". Running Smooth Motion together with MFG frame generation crashes the game on launch.\n\nTurn off Smooth Motion for this game and continue installing MFG?"),
+                        new List<(string, string, string)>
+                        {
+                            ("disable", Lang("关闭并继续", "Disable and continue"), Lang("自动关闭该游戏的 Smooth Motion", "Disable Smooth Motion for this game")),
+                            ("no", Lang("取消安装", "Cancel"), Lang("保留 Smooth Motion，不安装 MFG", "Keep Smooth Motion, do not install MFG"))
+                        });
+                    if (smChoice != "disable")
+                    {
+                        return;
+                    }
+
+                    ShowProgress(Lang("正在关闭 Smooth Motion…", "Disabling Smooth Motion…"));
+                    SmoothMotionNvapi.ApplyResult smResult = await Task.Run(() =>
+                        SmoothMotionNvapi.Apply(game.ExePath, game.Name, false, smState.ApiMask));
+                    HideProgress();
+                    if (!smResult.Success)
+                    {
+                        PostStatus("关闭 Smooth Motion 失败，请先完全退出游戏，或在 NVIDIA App 中手动关闭平滑运动后重试");
+                        return;
+                    }
+                    smoothMotionDisabled = true;
+                }
+            }
+        }
+        catch
+        {
+        }
+
+        ShowProgress(Lang("正在安装 MFG 多帧生成…", "Installing MFG frame generation…"));
+        bool ok = await Task.Run(() => FilePatcher.InstallAdvancedFrameGen(game));
+        HideProgress();
+        if (ok)
+        {
+            game.FrameGenEnabled = true;
+            SaveGames();
+            PushGames();
+            PostSettings();
+            PostStatus(smoothMotionDisabled ? "已关闭 Smooth Motion 并安装 MFG 多帧生成" : "MFG 多帧生成安装完成");
+        }
+        else
+        {
+            PostStatus("安装失败，请检查游戏目录权限");
         }
     }
 
@@ -1348,11 +1587,12 @@ public class MainForm : Form
         }
 
         ShowProgress(Lang("正在还原…", "Restoring…"));
+        bool frameRestoreOk = true;
         await Task.Run(() =>
         {
             if (game.FrameGenEnabled)
             {
-                try { FilePatcher.RestoreFrameGen(game); } catch { }
+                try { frameRestoreOk = FilePatcher.RestoreFrameGen(game); } catch { frameRestoreOk = false; }
             }
             if (game.Dlss5Enabled || game.Dx9Dlss5Enabled)
             {
@@ -1375,7 +1615,14 @@ public class MainForm : Form
         SaveGames();
         PushGames();
         PostSettings();
-        PostStatus("已还原，状态已重新检测");
+        if (!frameRestoreOk)
+        {
+            PostStatus("还原未完成：没有找到备份记录，或部分补丁文件被游戏进程占用。请完全关闭游戏（包括 UnityCrashHandler64）后再点一次还原");
+        }
+        else
+        {
+            PostStatus("已还原，状态已重新检测");
+        }
     }
 
     // ---------------- 运行中游戏检测 ----------------
@@ -2162,6 +2409,7 @@ public class MainForm : Form
             gpus = gpuItems,
             wallpaper = ReadWallpaperDataUrl(),
             installPath = _installRoot,
+            downloadProxy = _settings.DownloadProxy,
             backup
         });
     }
@@ -2309,8 +2557,7 @@ public class MainForm : Form
     {
         try
         {
-            using HttpClient client = new HttpClient();
-            client.Timeout = TimeSpan.FromSeconds(8);
+            using HttpClient client = DownloadTransport.CreateHttpClient(_settings.DownloadProxy, TimeSpan.FromSeconds(8));
             string json = await client.GetStringAsync(_settings.UpdateCheckUrl);
             using JsonDocument doc = JsonDocument.Parse(json);
             if (!doc.RootElement.TryGetProperty("version", out JsonElement versionElement))
@@ -2472,9 +2719,7 @@ public class MainForm : Form
             }
             PostStatus(Lang("正在从 GitHub 获取下载信息…", "Getting release information from GitHub…"));
             string apiBase = GetGithubReleasesApi(githubUrl);
-            using HttpClient client = new HttpClient();
-            client.Timeout = TimeSpan.FromSeconds(30);
-            client.DefaultRequestHeaders.UserAgent.ParseAdd("DLSSFrameGenEnabler-WebUI/1.57");
+            using HttpClient client = DownloadTransport.CreateHttpClient(_settings.DownloadProxy, TimeSpan.FromSeconds(30));
 
             string releasesJson = await client.GetStringAsync(apiBase + "?per_page=20");
             using JsonDocument doc = JsonDocument.Parse(releasesJson);
@@ -2525,9 +2770,7 @@ public class MainForm : Form
 
             if (!found)
             {
-                using HttpClient latestClient = new HttpClient();
-                latestClient.Timeout = TimeSpan.FromSeconds(30);
-                latestClient.DefaultRequestHeaders.UserAgent.ParseAdd("DLSSFrameGenEnabler-WebUI/1.57");
+                using HttpClient latestClient = DownloadTransport.CreateHttpClient(_settings.DownloadProxy, TimeSpan.FromSeconds(30));
                 using JsonDocument latestDoc = JsonDocument.Parse(
                     await latestClient.GetStringAsync(apiBase + "/latest"));
                 release = latestDoc.RootElement.Clone();
@@ -2579,6 +2822,17 @@ public class MainForm : Form
             if (hasZip)
             {
                 asset = bestZip;
+            }
+
+            string sha256 = "";
+            if (asset.TryGetProperty("digest", out JsonElement digestElement))
+            {
+                string digest = digestElement.GetString() ?? "";
+                const string sha256Prefix = "sha256:";
+                if (digest.StartsWith(sha256Prefix, StringComparison.OrdinalIgnoreCase))
+                {
+                    sha256 = digest.Substring(sha256Prefix.Length).Trim();
+                }
             }
 
             string downloadUrl = asset.TryGetProperty("browser_download_url", out JsonElement urlElement)
@@ -2675,6 +2929,16 @@ public class MainForm : Form
                 {
                     File.Delete(partialPath);
                 }
+                string oldMetaPath = partialPath + ".meta";
+                if (File.Exists(oldMetaPath))
+                {
+                    File.Delete(oldMetaPath);
+                }
+                string oldMetaTmpPath = oldMetaPath + ".tmp";
+                if (File.Exists(oldMetaTmpPath))
+                {
+                    File.Delete(oldMetaTmpPath);
+                }
             }
             catch (Exception ex)
             {
@@ -2694,6 +2958,7 @@ public class MainForm : Form
                 TargetPath = targetPath,
                 PartialPath = partialPath,
                 ReleaseVersion = releaseVersion,
+                Sha256 = sha256,
                 TotalBytes = fileSize,
                 DownloadedBytes = 0,
                 StartedAt = DateTime.UtcNow
@@ -2733,12 +2998,24 @@ public class MainForm : Form
             {
                 throw new IOException("Download ended before all bytes were received.");
             }
+            if (!string.IsNullOrEmpty(job.Sha256))
+            {
+                PostStatus(Lang("正在校验下载文件 SHA-256…", "Verifying downloaded file SHA-256…"));
+                string actualHash = await ComputeSha256Async(job.PartialPath, CancellationToken.None);
+                if (!actualHash.Equals(job.Sha256, StringComparison.OrdinalIgnoreCase))
+                {
+                    throw new InvalidDataException(
+                        "SHA-256 mismatch. Expected " + job.Sha256 + ", got " + actualHash);
+                }
+            }
 
             if (File.Exists(job.TargetPath))
             {
                 File.Delete(job.TargetPath);
             }
             File.Move(job.PartialPath, job.TargetPath);
+            DeleteDownloadTempFile(job.PartialPath + ".meta");
+            DeleteDownloadTempFile(job.PartialPath + ".meta.tmp");
             job.Completed = true;
             if (job.TotalBytes <= 0)
             {
@@ -2770,9 +3047,12 @@ public class MainForm : Form
                 _downloadJob = null;
             }
             WriteLog("Download job FAILED: " + ex.Message);
-            PostDownloadState(job, "failed", false,
-                Lang("下载失败，可能是网络问题或 GitHub 访问限制导致。",
-                    "Download failed. This may be due to network issues or GitHub access limits."));
+            string failMessage = ex is InvalidDataException
+                ? Lang("下载的文件未通过 SHA-256 校验，请重试。",
+                    "The downloaded file failed SHA-256 verification. Please try again.")
+                : Lang("下载失败，可能是网络问题或 GitHub 访问限制导致。",
+                    "Download failed. This may be due to network issues or GitHub access limits.");
+            PostDownloadState(job, "failed", false, failMessage);
             PostStatus(Lang("下载失败：" + job.FileName, "Download failed: " + job.FileName));
         }
     }
@@ -2862,121 +3142,34 @@ public class MainForm : Form
         {
             throw new OperationCanceledException();
         }
-        long existingBytes = 0;
-        try
-        {
-            if (File.Exists(job.PartialPath))
-            {
-                existingBytes = new FileInfo(job.PartialPath).Length;
-            }
-        }
-        catch
-        {
-            existingBytes = 0;
-        }
-        job.DownloadedBytes = existingBytes;
-
-        if (job.TotalBytes > 0 && job.DownloadedBytes >= job.TotalBytes && File.Exists(job.PartialPath))
-        {
-            return;
-        }
 
         using CancellationTokenSource cts = new CancellationTokenSource();
         job.ReadCts = cts;
-        CancellationToken token = cts.Token;
         try
         {
-            if (job.Paused || job.Cancelled)
+            DownloadRequest request = new DownloadRequest
             {
-                throw new OperationCanceledException(token);
-            }
-            using HttpClient client = new HttpClient();
-            client.Timeout = TimeSpan.FromMinutes(120);
-            client.DefaultRequestHeaders.UserAgent.ParseAdd("DLSSFrameGenEnabler-WebUI/1.57");
-
-            using HttpRequestMessage request = new HttpRequestMessage(HttpMethod.Get, job.DownloadUrl);
-            if (job.DownloadedBytes > 0)
-            {
-                request.Headers.Range = new RangeHeaderValue(job.DownloadedBytes, null);
-            }
-
-            using HttpResponseMessage response = await client.SendAsync(
-                request, HttpCompletionOption.ResponseHeadersRead, token);
-
-            if (job.DownloadedBytes > 0 && response.StatusCode == HttpStatusCode.RequestedRangeNotSatisfiable)
-            {
-                if (job.TotalBytes > 0 && job.DownloadedBytes >= job.TotalBytes)
+                Url = job.DownloadUrl,
+                PartialPath = job.PartialPath,
+                TotalBytes = job.TotalBytes,
+                Sha256 = job.Sha256,
+                Proxy = _settings.DownloadProxy,
+                Log = message => WriteLog("Download: " + message),
+                Progress = (downloaded, total) =>
                 {
-                    return;
-                }
-                try
-                {
-                    if (File.Exists(job.PartialPath))
+                    if (total > 0)
                     {
-                        File.Delete(job.PartialPath);
+                        job.TotalBytes = total;
                     }
-                }
-                catch
-                {
-                }
-                job.DownloadedBytes = 0;
-                throw new IOException("Server rejected the resume range.");
-            }
-
-            response.EnsureSuccessStatusCode();
-
-            bool append = job.DownloadedBytes > 0 &&
-                          response.StatusCode == HttpStatusCode.PartialContent &&
-                          File.Exists(job.PartialPath);
-            if (!append)
-            {
-                job.DownloadedBytes = 0;
-            }
-
-            if (job.TotalBytes <= 0)
-            {
-                if (response.Content.Headers.ContentRange?.Length is long totalLength &&
-                    totalLength > 0)
-                {
-                    job.TotalBytes = totalLength;
-                }
-                else if (response.Content.Headers.ContentLength is long responseLength &&
-                         responseLength > 0)
-                {
-                    job.TotalBytes = job.DownloadedBytes + responseLength;
-                }
-            }
-
-            PostDownloadState(job, "downloading");
-            using Stream stream = await response.Content.ReadAsStreamAsync(token);
-            using FileStream fileStream = new FileStream(
-                job.PartialPath,
-                append ? FileMode.Append : FileMode.Create,
-                FileAccess.Write,
-                FileShare.None,
-                81920,
-                true);
-
-            byte[] buffer = new byte[81920];
-            DateTime lastReport = DateTime.MinValue;
-            while (true)
-            {
-                token.ThrowIfCancellationRequested();
-                int read = await stream.ReadAsync(buffer, 0, buffer.Length, token);
-                if (read <= 0)
-                {
-                    break;
-                }
-                await fileStream.WriteAsync(buffer, 0, read, token);
-                job.DownloadedBytes += read;
-                DateTime now = DateTime.UtcNow;
-                if ((now - lastReport).TotalMilliseconds >= 250)
-                {
-                    lastReport = now;
+                    job.DownloadedBytes = downloaded;
                     PostDownloadState(job, "downloading");
                 }
+            };
+            await DownloadTransport.DownloadReleaseAsync(request, cts.Token);
+            if (job.TotalBytes > 0)
+            {
+                job.DownloadedBytes = job.TotalBytes;
             }
-            fileStream.Flush();
             PostDownloadState(job, "downloading");
         }
         finally
@@ -2985,6 +3178,44 @@ public class MainForm : Form
             {
                 job.ReadCts = null;
             }
+        }
+    }
+
+    private static async Task<string> ComputeSha256Async(string path, CancellationToken token)
+    {
+        using FileStream fileStream = new FileStream(
+            path,
+            FileMode.Open,
+            FileAccess.Read,
+            FileShare.Read,
+            1024 * 1024,
+            FileOptions.Asynchronous | FileOptions.SequentialScan);
+        using SHA256 sha = SHA256.Create();
+        byte[] buffer = new byte[1024 * 1024];
+        while (true)
+        {
+            int read = await fileStream.ReadAsync(buffer.AsMemory(0, buffer.Length), token);
+            if (read <= 0)
+            {
+                break;
+            }
+            sha.TransformBlock(buffer, 0, read, null, 0);
+        }
+        sha.TransformFinalBlock(Array.Empty<byte>(), 0, 0);
+        return Convert.ToHexString(sha.Hash ?? Array.Empty<byte>()).ToLowerInvariant();
+    }
+
+    private static void DeleteDownloadTempFile(string path)
+    {
+        try
+        {
+            if (!string.IsNullOrEmpty(path) && File.Exists(path))
+            {
+                File.Delete(path);
+            }
+        }
+        catch
+        {
         }
     }
 
@@ -3082,16 +3313,9 @@ public class MainForm : Form
 
     private static void CleanupPartial(DownloadJob job)
     {
-        try
-        {
-            if (!string.IsNullOrEmpty(job.PartialPath) && File.Exists(job.PartialPath))
-            {
-                File.Delete(job.PartialPath);
-            }
-        }
-        catch
-        {
-        }
+        DeleteDownloadTempFile(job.PartialPath);
+        DeleteDownloadTempFile(job.PartialPath + ".meta");
+        DeleteDownloadTempFile(job.PartialPath + ".meta.tmp");
     }
 
     private void OpenDownloadFolder(string id)
@@ -3369,6 +3593,17 @@ public class MainForm : Form
                 break;
             case "gpu":
                 _settings.SelectedGpuName = v.ValueKind == JsonValueKind.String ? (v.GetString() ?? "") : "";
+                break;
+            case "downloadProxy":
+                string rawProxy = v.ValueKind == JsonValueKind.String ? (v.GetString() ?? "") : "";
+                if (!DownloadTransport.TryNormalizeProxy(rawProxy, out string normalizedProxy))
+                {
+                    PostStatus(Lang("代理地址格式无效，示例：http://127.0.0.1:7890",
+                        "Invalid proxy address. Example: http://127.0.0.1:7890"));
+                    PostSettings();
+                    return;
+                }
+                _settings.DownloadProxy = normalizedProxy;
                 break;
         }
         _settings.Save();
@@ -3773,6 +4008,8 @@ public class MainForm : Form
                             game.GamePath = pbzPath;
                             game.ExePath = pbzExe;
                             game.SupportsFrameGen = true;
+                            game.SupportsDlss = true;
+                            game.NativeSupportChecked = true;
                             unique.Add(game);
                         }
                         break;
@@ -3809,6 +4046,7 @@ public class MainForm : Form
         SaveGames();
         _busy = false;
         PushGames();
+        _ = RefreshModBadgesAsync();
         PostStatus($"扫描完成：新增 {added} 个，列表共 {_games.Count} 个游戏");
     }
 
@@ -3841,6 +4079,7 @@ public class MainForm : Form
         SaveGames();
         _busy = false;
         PushGames();
+        _ = RefreshModBadgesAsync();
         PostStatus($"状态已刷新（共 {_games.Count} 个游戏）");
     }
 
@@ -4306,6 +4545,7 @@ public class MainForm : Form
                     installedCount = modCount
                 }
             });
+            _ = RefreshModBadgesAsync();
         }
         catch (Exception ex)
         {
@@ -4536,6 +4776,19 @@ public class MainForm : Form
         if (game == null)
         {
             PostStatus(Lang("找不到这个游戏，请刷新列表后重试", "Game not found, refresh the list and try again"));
+            return;
+        }
+        if (enabled && game.FrameGenEnabled && game.FrameGenMode == "高级模式")
+        {
+            PostJson(new
+            {
+                type = "smoothError",
+                message = Lang(
+                    "该游戏已开启 MFG 多帧生成。NVIDIA Smooth Motion 与 MFG 同时运行会冲突并导致游戏启动崩溃，请先还原多帧生成，或在安装 MFG 时选择关闭 Smooth Motion。",
+                    "MFG frame generation is active for this game. NVIDIA Smooth Motion conflicts with it and crashes the game on launch. Restore MFG first, or choose to disable Smooth Motion when installing MFG."),
+                exe = game.ExePath
+            });
+            PostStatus("该游戏已开启 MFG 多帧生成，不能同时开启 Smooth Motion");
             return;
         }
 
@@ -4846,6 +5099,7 @@ public class MainForm : Form
                     lumeniteDetected = state.LumeniteDetected,
                     flowSource = state.FlowSourceName,
                     mfgUnlockerInstalled = state.MfgUnlockerInstalled,
+                    reflex2Installed = state.Reflex2Installed,
                     canInstallLaunchPad = state.CanInstallLaunchPad,
                     canInstallMfg = state.CanInstallMfgUnlocker
                 });
@@ -4879,6 +5133,7 @@ public class MainForm : Form
                     mfgUnlockerReady = package.MfgUnlockerReady,
                     mfgUnlockerSize = package.MfgUnlockerSize,
                     mfgUnlockerVersion = package.MfgUnlockerVersion,
+                    reflex2Ready = package.Reflex2Ready,
                     launchPadSourceUrl = HsfService.LaunchPadSourceUrl,
                     installedCount = installedCount
                 },
@@ -4893,6 +5148,7 @@ public class MainForm : Form
                 },
                 games = gameItems
             });
+            _ = RefreshModBadgesAsync();
         }
         catch (Exception ex)
         {
@@ -5045,6 +5301,57 @@ public class MainForm : Form
             return;
         }
 
+        string? method = await ShowChoiceAsync(
+            Lang("安装 LaunchPad 光流源", "Install LaunchPad optical-flow source"),
+            Lang("请选择安装方式：在线下载会从 iMMERSE 官方 GitHub 获取文件；导入本地文件支持已下载的 iMMERSE ZIP 压缩包或 MartysMods_LAUNCHPAD.fx（选 .fx 时需保留同级的 MartysMods 与 Textures 文件夹），并用 SHA-256 校验全部必需文件，确认是官方版本后自动安装。",
+                "Choose how to install: Download fetches the files from the official iMMERSE GitHub; Import local file accepts a downloaded iMMERSE ZIP archive or MartysMods_LAUNCHPAD.fx (with its sibling MartysMods and Textures folders), verifies every required file with SHA-256, then installs automatically."),
+            new List<(string, string, string)>
+            {
+                ("download",
+                    Lang("在线下载", "Download online"),
+                    Lang("从 iMMERSE 官方 GitHub 下载（现有方式）", "Fetch from the official iMMERSE GitHub (existing method)")),
+                ("import",
+                    Lang("导入本地文件", "Import local file"),
+                    Lang("选择本地 ZIP 压缩包或 LaunchPad 文件，校验通过后自动安装", "Choose a local ZIP archive or LaunchPad file; install automatically after validation"))
+            });
+        if (method == null)
+        {
+            await RefreshHsfAsync();
+            return;
+        }
+
+        if (method.Equals("import", StringComparison.OrdinalIgnoreCase))
+        {
+            string? localFile = PickHsfLaunchPadFile();
+            if (string.IsNullOrWhiteSpace(localFile))
+            {
+                await RefreshHsfAsync();
+                return;
+            }
+
+            PostStatus(Lang("正在校验本地 LaunchPad 文件并安装…", "Validating the local LaunchPad file and installing…"));
+            HsfService.InstallResult importResult = await Task.Run(() => HsfService.InstallLaunchPadFromFile(game, localFile));
+            if (importResult.Success)
+            {
+                PostStatus(importResult.Message);
+            }
+            else
+            {
+                PostJson(new { type = "hsfError", message = importResult.Error, exe = game.ExePath });
+                PostStatus(importResult.Error);
+            }
+            await RefreshHsfAsync();
+            return;
+        }
+
+        if (_hsfLaunchPadJobs.ContainsKey(jobId))
+        {
+            PostJson(new { type = "navigate", page = "download" });
+            PostStatus(Lang("LaunchPad 正在下载，请到下载页面查看进度。",
+                "LaunchPad is already downloading. Check the Downloads page for progress."));
+            return;
+        }
+
         LaunchPadDownloadJob job = new LaunchPadDownloadJob
         {
             Id = jobId,
@@ -5114,6 +5421,29 @@ public class MainForm : Form
         }
         _hsfLaunchPadJobs.Remove(jobId);
         await RefreshHsfAsync();
+    }
+
+    private string? PickHsfLaunchPadFile()
+    {
+        try
+        {
+            string downloads = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads");
+            using OpenFileDialog dialog = new OpenFileDialog
+            {
+                Title = Lang("选择 iMMERSE LaunchPad 文件", "Select iMMERSE LaunchPad file"),
+                Filter = Lang(
+                    "iMMERSE LaunchPad 文件|*.zip;*.fx|iMMERSE 压缩包|*.zip|LaunchPad 效果文件|*.fx|所有文件|*.*",
+                    "iMMERSE LaunchPad files|*.zip;*.fx|iMMERSE archives|*.zip|LaunchPad effect files|*.fx|All files|*.*"),
+                CheckFileExists = true,
+                Multiselect = false,
+                InitialDirectory = Directory.Exists(downloads) ? downloads : ""
+            };
+            return dialog.ShowDialog(this) == DialogResult.OK ? dialog.FileName : null;
+        }
+        catch
+        {
+            return null;
+        }
     }
 
     private void PostLaunchPadDownloadState(
@@ -5323,6 +5653,92 @@ public class MainForm : Form
         return GameNameDatabase.EnglishFallback(game.Name, game.ExePath, root);
     }
 
+    private static string ModBadgeKey(string? exePath)
+    {
+        return (exePath ?? "").Trim().TrimEnd('\\', '/').ToLowerInvariant();
+    }
+
+    /// <summary>
+    /// 主页封面上的已安装帧生成 Mod 标记：只识别 HSF 与 Smooth Motion
+    /// （Smooth Motion 包含官方驱动 profile 已开启，以及 RTX 20/30 内置补丁已部署）。
+    /// NVAPI 与文件哈希都放到后台线程，避免卡住 WebView 消息循环。
+    /// </summary>
+    private async Task RefreshModBadgesAsync()
+    {
+        int seq = Interlocked.Increment(ref _modBadgeRefreshSeq);
+        List<GameInfo> snapshot = _games.ToList();
+        Dictionary<string, GameModBadges> result = await Task.Run(() =>
+        {
+            var map = new Dictionary<string, GameModBadges>(StringComparer.OrdinalIgnoreCase);
+            GpuInfo gpu = GpuDetector.DetectPrimaryGpu();
+            List<SmoothMotionNvapi.GameState> states = new List<SmoothMotionNvapi.GameState>();
+            try
+            {
+                SmoothMotionNvapi.ProbeResult probe = SmoothMotionNvapi.Probe();
+                if (probe.Available)
+                {
+                    List<SmoothMotionNvapi.GameRef> refs = snapshot
+                        .Select(g => new SmoothMotionNvapi.GameRef(g.ExePath, g.Name))
+                        .ToList();
+                    states = SmoothMotionNvapi.ReadGames(refs) ?? states;
+                }
+            }
+            catch
+            {
+            }
+
+            for (int i = 0; i < snapshot.Count; i++)
+            {
+                GameInfo game = snapshot[i];
+                bool hsf = false;
+                try
+                {
+                    if (!string.IsNullOrWhiteSpace(game.ExePath) && File.Exists(game.ExePath))
+                    {
+                        hsf = HsfService.GetStatus(game.ExePath, game).Installed;
+                    }
+                }
+                catch
+                {
+                }
+
+                bool smoothMotion = false;
+                try
+                {
+                    smoothMotion = SmoothMotionModService.GetStatus(game.ExePath, gpu.Series).Installed;
+                }
+                catch
+                {
+                }
+                if (!smoothMotion && i < states.Count && states[i] != null)
+                {
+                    smoothMotion = states[i].Enabled;
+                }
+
+                map[ModBadgeKey(game.ExePath)] = new GameModBadges
+                {
+                    Hsf = hsf,
+                    SmoothMotion = smoothMotion
+                };
+            }
+            return map;
+        });
+
+        if (seq != _modBadgeRefreshSeq || IsDisposed) return;
+        lock (_modBadgeLock)
+        {
+            _modBadges = result;
+        }
+        if (InvokeRequired)
+        {
+            try { BeginInvoke(new Action(PushGames)); } catch { }
+        }
+        else
+        {
+            PushGames();
+        }
+    }
+
     private void PushGames()
     {
         List<object> items = new List<object>();
@@ -5362,6 +5778,16 @@ public class MainForm : Form
 
             string exeDirForSm86 = Path.GetDirectoryName(game.ExePath) ?? "";
             bool sm86 = exeDirForSm86.Length > 0 && File.Exists(SM86IniConfig.GetPath(exeDirForSm86));
+            bool modHsf = false;
+            bool modSmoothMotion = false;
+            lock (_modBadgeLock)
+            {
+                if (_modBadges.TryGetValue(ModBadgeKey(game.ExePath), out GameModBadges? badge))
+                {
+                    modHsf = badge.Hsf;
+                    modSmoothMotion = badge.SmoothMotion;
+                }
+            }
 
             List<string> tagsList = new List<string>();
             if (!string.IsNullOrWhiteSpace(game.Remark))
@@ -5384,7 +5810,11 @@ public class MainForm : Form
                 poster = GamePoster.GetPoster(game),
                 tags = string.Join("  |  ", tagsList),
                 sm86,
+                modHsf,
+                modSmoothMotion,
                 supportsFrameGen = game.SupportsFrameGen,
+                supportsDlss = game.SupportsDlss,
+                graphicsRepair = GraphicsOptionsRepairService.GetRepairKindValue(game),
                 frameOn = frameGen,
                 dlssOn = dlss5,
                 frameMode = game.FrameGenMode ?? "",
@@ -5408,6 +5838,11 @@ public class MainForm : Form
         ["经典多帧生成安装完成"] = "Classic frame generation installed.",
         ["安装失败，请检查游戏目录权限"] = "Installation failed, check folder permissions.",
         ["MFG 多帧生成安装完成"] = "MFG frame generation installed.",
+        ["已关闭 Smooth Motion 并安装 MFG 多帧生成"] = "Smooth Motion disabled and MFG frame generation installed.",
+        ["关闭 Smooth Motion 失败，请先完全退出游戏，或在 NVIDIA App 中手动关闭平滑运动后重试"] = "Could not disable Smooth Motion. Exit the game completely, or turn off Smooth Motion manually in NVIDIA App and try again.",
+        ["该游戏已开启 MFG 多帧生成，不能同时开启 Smooth Motion"] = "MFG frame generation is active for this game; Smooth Motion cannot be enabled at the same time.",
+        ["还原失败：没有找到备份记录，或有补丁文件被占用。请先完全关闭游戏（包括 UnityCrashHandler64 等残留进程）后再点一次还原"] = "Restore failed: no backup record was found, or a patch file is locked. Close the game completely (including leftover UnityCrashHandler64 processes) and try restoring again.",
+        ["还原未完成：没有找到备份记录，或部分补丁文件被游戏进程占用。请完全关闭游戏（包括 UnityCrashHandler64）后再点一次还原"] = "Restore incomplete: no backup record was found, or some patch files are locked by the game process. Close the game completely (including UnityCrashHandler64) and restore again.",
         ["SM86 多帧生成安装完成，可在下方「配置多帧生成」调整参数"] = "SM86 frame generation installed. Use \"Configure\" below to tune it.",
         ["DLSS5 已还原"] = "DLSS5 restored.",
         ["DLSS NR 模型安装失败"] = "Failed to install the DLSS NR model.",
@@ -5424,7 +5859,10 @@ public class MainForm : Form
         ["正在刷新补丁状态…"] = "Refreshing patch status…",
         ["没能在这个文件夹里识别出游戏 exe"] = "No game exe was recognized in this folder.",
         ["没能识别这个 exe"] = "This exe was not recognized.",
-        ["列表已清空"] = "List cleared."
+        ["列表已清空"] = "List cleared.",
+        ["显卡选项修复完成"] = "Graphics options repaired.",
+        ["显卡选项修复未完成"] = "Graphics options repair was incomplete.",
+        ["该游戏暂不支持一键修复显卡选项"] = "One-click graphics repair is not available for this game yet."
     };
 
     private void PostStatus(string text)
@@ -5749,5 +6187,6 @@ public class MainForm : Form
     [DllImport("dwmapi.dll")]
     private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int value, int size);
 }
+
 
 

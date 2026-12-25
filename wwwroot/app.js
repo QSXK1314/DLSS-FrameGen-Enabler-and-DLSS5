@@ -49,7 +49,7 @@
     smoothTab: 'official',
     hsf: null,
     downloads: {},
-    version: '1.57',
+    version: '1.60',
     isBeta: false,
     bigView: true
   };
@@ -63,7 +63,7 @@
 
   var EN = {
     'app.brand': 'Frame Gen + DLSS5 Enabler',
-    'app.sub': 'V1.57',
+    'app.sub': 'V1.60',
     'app.brandSub': 'Frame Gen + DLSS5',
     'nav.home': 'Home',
     'nav.usage': 'Usage Guide',
@@ -226,10 +226,11 @@
     'hsf.noGames': 'No games in the list yet. Add games on Home, then come back to install HSF.',
     'hsf.notesTitle': 'Notes',
     'hsf.note1': "· HSF is not a standalone app but a ReShade add-on: this page installs or reuses ReShade 6.8 add-on support, then adds hsf.addon64/32, HSF_streamline, HSF.fx and HSF.ini.",
-    'hsf.note2': '· DX12 games with DLSS enabled can feed HSF with the game’s own DLSS data. DX9 / DX11 / Vulkan and DX12 games without DLSS can click “Install LaunchPad” to add the iMMERSE LaunchPad flow source (downloaded from the official iMMERSE GitHub; not redistributed with this app). LaunchPad’s optical flow is better than the default NVOF and significantly reduces ghosting, so install it first.',
+    'hsf.note2': '· DX12 games with DLSS enabled can feed HSF with the game’s own DLSS data. DX9 / DX11 / Vulkan and DX12 games without DLSS can click “Install LaunchPad” to add the iMMERSE LaunchPad flow source. You can download it from the official iMMERSE GitHub or import a local iMMERSE ZIP archive / MartysMods_LAUNCHPAD.fx; local files are verified by SHA-256 before installation. LaunchPad’s optical flow is better than the default NVOF and significantly reduces ghosting, so install it first.',
     'hsf.note3': '· RTX 50 supports high multipliers natively; RTX 20/30/40 are normally limited to 2X. Click “Install MFG-Unlocker” to put it into the HSF helper mods folder and unlock 3X-6X. For native DX12, still follow the official MFG-Unlocker guide and rename the DLL next to the game exe; if the game provider reports max frames 1, 3X+ still cannot be enabled.',
-    'hsf.note4': '· Single-player games only. Never use with online anti-cheat. HSF 0.10 is a preview; some games may crash or show HUD ghosting.',
+    'hsf.note4': '· Single-player games only. Never use with online anti-cheat. HSF 0.13 is a preview; some games may crash or show HUD ghosting.',
     'hsf.note5': '· After installing, press Home in game to open ReShade and enable HSF under Add-ons. Restart after changing API, resolution or game updates.',
+    'hsf.note6': '· Reflex 2 Frame Warp (BETA): 64-bit DX12 games only. The built-in pack now includes NVIDIA nvngx_latewarp.dll under HSF_streamline, and the HSF installer copies it into the game folder. Press Home in game and enable “REFLEX 2 BETA” in the HSF menu, then restart the game after switching; not compatible with ReLimiter yet.',
     'hsf.ready': 'Ready',
     'hsf.missing': 'Missing',
     'hsf.installed': 'HSF installed',
@@ -258,12 +259,18 @@
     'hsf.gpuUnsupported': 'HSF needs an NVIDIA RTX 20/30/40/50',
     'hsf.packMissing': 'Built-in HSF pack is incomplete',
     'hsf.languageTitle': 'HSF menu language',
-    'hsf.languageDesc': 'Choose which HSF add-on gets installed. Chinese uses the translated build; English uses the original HSF 0.10 add-on. Installed games can switch directly from their card.',
+    'hsf.languageDesc': 'Choose which HSF add-on gets installed. Chinese uses the translated build; English uses the original HSF 0.13 add-on. Installed games can switch directly from their card.',
     'hsf.languageFollow': 'Follow app language',
     'hsf.languageChinese': '简体中文（汉化版）',
     'hsf.languageEnglish': 'English (original HSF)',
     'hsf.languageTip': 'Changing this only affects new installs. For a game that already has HSF, click “Switch to English” or “Switch to Chinese” on its card; the app restores the old install first, then installs the target language.',
-    'update.v157Title': 'V1.57 Update Notes',
+    'update.v160Title': 'V1.60 Update Notes',
+    'update.v160a1': '· Stable version bumped to V1.60.0.0; released as an incremental update package based on V1.57 and syncs all available features from beta V1.81.',
+    'update.v160a2': '· Component sync: HSF 0.13 (Simplified Chinese / official English) and MFG-Unlocker 1.8.1; HSF adds Reflex 2 Frame Warp (BETA, nvngx_latewarp.dll).',
+    'update.v160a3': '· Frame generation is unlocked for all games with native MFG / DLSS badges on covers and list rows; Home covers and list rows show installed Smooth Motion / HSF badges; library scan only adds installed games.',
+    'update.v160a4': '· HSF LaunchPad can be downloaded online or imported from local files; local files are verified against the official SHA-256 hashes before automatic installation.',
+    'update.v160a5': '· Downloader adds multi-threaded segmented Range downloads, mirror fallback, resume support, a Download proxy setting and SHA-256 verification.',
+    'update.v160a6': '· Fixes Cyberpunk 2077 losing the in-game NVIDIA Frame Generation option after enabling MFG; adds Repair Graphics Options for 2077 / The Witcher 3 Remastered and corrects the Witcher 3 Remastered scan and winmm.dll proxy rules.',    'update.v157Title': 'V1.57 Update Notes',
     'update.v157a1': '· Syncs the beta component set: MFG-Unlocker 1.7.3, HSF 0.10.1 Simplified Chinese, SM86 0.4.3-bugfix2 and GITC DLSS5 2.1.0.',
     'update.v157a2': '· HSF 0.10.1 fixes the Vulkan + RenoDX HDR crash (RDR2), adds the OVERLAY CORNER hotkey and fixes Chinese OSD/menu boxes with HSF-Font.',
     'update.v157a3': '· SM86 0.4.3-bugfix2 fixes the 0.4.3-bugfix import-table regression, Windows 10 19045 + Engine=XeSS deserializer errors and OptiScaler .asi load_error 182; the config page adds frame-generation tier, ray-reconstruction mode and Debug HUD.',
@@ -276,7 +283,8 @@
     'update.v1402': '· HSF menu language follows the app or can be set manually. Chinese installs the translated add-on; English installs the original HSF 0.9.9 add-on. Installed games can switch directly from their card.',
     'update.v1403': '· Render API detection now reads the PE import table instead of guessing from the exe bitness or a d3d9.dll file; ReShade’s own proxy DLL can no longer make a DX11 game look like DX9.',
     'update.v1404': '· Source 1 DX9 games are detected automatically and ReShade/HSF are installed into the game’s bin subfolder; the card shows the actual install folder and allows Auto / Game root / bin overrides before installing.',
-    'update.v1405': '· HSF install, restore, LaunchPad, MFG-Unlocker and ReShade proxy checks use the recorded install folder; older root-folder installs still restore correctly and show a migration hint. API compatibility adds a DX9 / Source engine entry.',    'hsf.busy': 'HSF is busy, please wait',
+    'update.v1405': '· HSF install, restore, LaunchPad, MFG-Unlocker and ReShade proxy checks use the recorded install folder; older root-folder installs still restore correctly and show a migration hint. API compatibility adds a DX9 / Source engine entry.',
+    'hsf.busy': 'HSF is busy, please wait',
     'hsf.installFail': 'HSF install failed',
     'hsf.restoreFail': 'HSF restore failed',
     'hsf.done': 'HSF installed',
@@ -401,7 +409,7 @@
     'usage.scanManual': '· Manual Add: pick a game folder to auto-detect the exe; for DX9 or older games you can select the exe directly.',
     'usage.scanDetect': '· Detect Running: pick from running processes; games already in the list are hidden; the dialog shows icons to identify them.',
     'usage.scanRefresh': '· Refresh Status: re-checks enabled states after external file changes or restores.',
-    'usage.scanClear': '· Clear List: clears only the test-build game list, not the full version data.',
+    'usage.scanClear': '· Clear List: clears only the stable game list, not the full version data.',
     'usage.scanNoMenu': '· Right-click a game card to enable/restore frame generation, toggle DLSS5, modify the config name, run troubleshoot repair, or edit remark/tags.',
     'usage.restoreTitle': '5. Restore and status',
     'usage.restore1': '· Restore removes installed Frame Generation and DLSS5 patches, restores backups, then re-checks the state.',
@@ -478,6 +486,8 @@
     'set.installPath': 'Install location',
     'set.openInstallDir': 'Open folder',
     'set.installPathTip': 'Detected automatically on every launch; updates are extracted over this folder.',
+    'set.downloadProxy': 'Download proxy',
+    'set.downloadProxyDesc': 'Leave empty to use the system proxy. Supports http://127.0.0.1:7890 or socks5://127.0.0.1:7891. Applies to the next download.',
     'set.gpu': 'GPU',
     'set.gpuSelect': 'Select GPU',
     'set.gpuTip': 'Usually auto-detected; if detection is wrong, pick the GPU manually',
@@ -491,7 +501,7 @@
     'set.logPath': 'Runtime log',
     'set.openLog': 'Open log',
     'set.clearList': 'Clear list',
-    'set.clearListDesc': 'Only clears the test-build list, the full version data is untouched.',
+    'set.clearListDesc': 'Only clears the stable list, the full version data is untouched.',
     'set.clearBtn': 'Clear',
     'set.exportLog': 'Export logs to Desktop',
     'set.exportLogDesc': 'Package runtime logs, settings and system information for support.',
@@ -528,9 +538,9 @@
     'about.thanks4': '• GITC DLSS5 (ghostinthecamera)',
     'about.thanks5': '• DLSSG for SM86 / SM86 frame-gen patch (sdli1995, pipotoufikxyz-lgtm and community branches)',
     'about.thanks6': '• Smooth Motion Mod (ItsAdeline / NVSmooth30; RTXMFG SmoothMotion-next community build)',
-    'about.thanks7': '• HSF 0.10 (Capt-Hunter)',
+    'about.thanks7': '• HSF 0.13 (Capt-Hunter)',
     'about.thanks8': '• MFG-Unlocker (Michael Robles / dashdogy, MIT License)',
-    'about.thanks9': '• iMMERSE LaunchPad (Pascal Gilcher / Marty McFly; downloaded from the official GitHub under the author’s licence, not redistributed with this app)',
+    'about.thanks9': '• iMMERSE LaunchPad (Pascal Gilcher / Marty McFly; downloaded from the official GitHub or imported locally under the author’s licence, not redistributed with this app)',
     'about.thanks10': '• OptiCaptureHost (MK-JH / tegraultra, GPL-3.0; external capture host)',
     'about.thanks11': '• OptiScaler (janblade / OptiScaler-F5-DLSSNR-Multipass, GPL-3.0; upscaling and frame generation)',
     'about.disclaimerTitle': 'Disclaimer',
@@ -700,7 +710,7 @@
 
   // ---------------- 语言 ----------------
   function updateAboutVer() {
-    var v = state.version || '1.75';
+    var v = state.version || '1.60';
     document.getElementById('aboutVer').textContent =
       L('版本：', 'Version: ') + 'V' + v + (state.isBeta ? ' · Beta' : '');
   }
@@ -811,11 +821,19 @@
     var tags = g.tags ? '<div class="tags">' + esc(g.tags) + '</div>' : '';
     var frameLabel = g.frameOn ? L('关闭多帧', 'Turn off Frame Gen') : L('多帧生成', 'Frame Gen');
     var dlssLabel = g.dlssOn ? L('关闭DLSS5', 'Turn off DLSS5') : 'DLSS5';
-    var canFrame = g.supportsFrameGen || g.frameOn;
     var anyOn = !!(g.frameOn || g.dlssOn || g.sm86);
     var statusClass = g.kind === 'on' ? 'on' : 'off';
     var statusText = esc(g.status);
-    var frameAttrs = canFrame ? '' : ' disabled title="' + L('该游戏不支持多帧生成', 'This game does not support Frame Gen') + '"';
+    var nativeBadge = g.supportsFrameGen
+      ? '<span class="native-badge mfg">' + L('多帧生成', 'MFG') + '</span>'
+      : (g.supportsDlss ? '<span class="native-badge dlss">DLSS</span>' : '');
+    var modBadges = '';
+    if (g.modSmoothMotion) modBadges += '<span class="mod-badge sm" title="' + esc(L('已在帧生成mod中开启 Smooth Motion', 'Smooth Motion enabled in Frame Gen Mods')) + '">Smooth Motion</span>';
+    if (g.modHsf) modBadges += '<span class="mod-badge hsf" title="' + esc(L('已安装 HSF 帧生成', 'HSF Frame Gen installed')) + '">HSF</span>';
+    var posterMods = modBadges ? '<div class="poster-mods">' + modBadges + '</div>' : '';
+    var listBadges = (nativeBadge || modBadges)
+      ? '<div class="list-native">' + nativeBadge + modBadges + '</div>'
+      : '';
     var posterClass = g.poster ? 'poster' : 'poster no-poster';
     var posterImg = g.poster ? '<img class="poster-img" src="' + esc(g.poster) + '" alt="" loading="lazy" draggable="false">' : '';
     var posterFallback = g.icon
@@ -825,15 +843,17 @@
       '<div class="' + posterClass + '">' + posterImg +
       '<div class="poster-fallback">' + posterFallback + '</div>' +
       '<div class="poster-shade"></div>' +
-      '<div class="poster-top"><span class="status ' + statusClass + '">' + statusText + '</span></div>' +
+      posterMods +
+      '<div class="poster-top">' + nativeBadge + '<span class="status ' + statusClass + '">' + statusText + '</span></div>' +
       '</div>' +
       '<div class="icon-box">' + icon + '</div>' +
-      '<div class="meta"><div class="name">' + esc(g.name) + '</div>' +
+      '<div class="meta"><div class="name-row"><div class="name">' + esc(g.name) + '</div>' +
+      listBadges + '</div>' +
       '<div class="path">' + esc(g.exe) + '</div>' + tags + '</div>' +
       '<div class="card-right">' +
       '<div class="status ' + statusClass + '">' + statusText + '</div>' +
       '<div class="ops">' +
-      '<button class="mini' + (g.frameOn ? ' on' : '') + '"' + frameAttrs + ' data-op="frame" data-exe="' + esc(g.exe) + '">' + frameLabel + '</button>' +
+      '<button class="mini' + (g.frameOn ? ' on' : '') + '" data-op="frame" data-exe="' + esc(g.exe) + '">' + frameLabel + '</button>' +
       '<button class="mini' + (g.dlssOn ? ' dlss on' : ' dlss') + '" data-op="dlss5" data-exe="' + esc(g.exe) + '">' + dlssLabel + '</button>' +
       (g.sm86 ? '<button class="mini" data-op="sm86cfg" data-exe="' + esc(g.exe) + '">' + L('配置', 'Configure') + '</button>' : '') +
       '<button class="mini ghost' + (anyOn ? ' danger' : '') + '" data-op="restore" data-exe="' + esc(g.exe) + '">' + L('还原', 'Restore') + '</button>' +
@@ -894,7 +914,7 @@
     items.push(ctxItem(
       game.frameOn ? L('一键还原多帧生成', 'Restore Frame Gen') : L('一键开启多帧生成', 'Enable Frame Gen'),
       'frame',
-      !(game.supportsFrameGen || game.frameOn)
+      false
     ));
     items.push(ctxItem(
       game.dlssOn ? L('关闭DLSS5', 'Turn off DLSS5') : L('开启DLSS5', 'Enable DLSS5'),
@@ -906,6 +926,9 @@
     items.push('<div class="ctx-sep"></div>');
     items.push(ctxItem(L('配置名修改', 'Config Name Modify'), 'configName', game.frameMode !== '高级模式'));
     items.push(ctxItem(L('排错修复', 'Troubleshoot Repair'), 'troubleshoot', !game.frameOn));
+    if (game.graphicsRepair) {
+      items.push(ctxItem(L('一键修复显卡选项', 'Repair Graphics Options'), 'repairGraphics'));
+    }
     items.push(ctxItem(L('编辑备注/标签', 'Edit Remark/Tags'), 'remark'));
     items.push('<div class="ctx-sep"></div>');
     items.push(ctxItem(L('一键还原', 'Restore All'), 'restore', !anyOn, anyOn));
@@ -999,7 +1022,7 @@
       if (act === 'clear') {
         confirmDialog(
           L('清空游戏列表', 'Clear Game List'),
-          L('确定清空游戏列表吗？只清空稳定版列表，不影响正式版。', 'Clear the game list? Only the stable-build list is cleared; the full version data is untouched.'),
+          L('确定清空游戏列表吗？只清空稳定版列表，不影响正式版。', 'Clear the game list? Only the stable list is cleared; the full version data is untouched.'),
           L('清空', 'Clear'),
           function () { post({ type: 'clear' }); }
         );
@@ -1512,7 +1535,7 @@
     if (!hsfData) {
       badge.className = 'sm-badge';
       badge.textContent = L('检测中…', 'Checking…');
-      var loadingIds = ['hsfPackage', 'hsfGpu', 'hsfAddon', 'hsfReShade'];
+      var loadingIds = ['hsfPackage', 'hsfGpu', 'hsfAddon', 'hsfReShade', 'hsfReflex2'];
       loadingIds.forEach(function (id) {
         var el = document.getElementById(id);
         if (el) el.textContent = '—';
@@ -1550,6 +1573,12 @@
       reshadeEl.textContent = (pack.reshade64Ready && pack.reshade32Ready)
         ? L('6.8 add-on 已内置', '6.8 add-on bundled')
         : L('缺少基础 DLL', 'Base DLL missing');
+    }
+    var reflexEl = document.getElementById('hsfReflex2');
+    if (reflexEl) {
+      reflexEl.textContent = pack.reflex2Ready
+        ? L('0.13 BETA 已内置', '0.13 BETA bundled')
+        : L('缺少 nvngx_latewarp.dll', 'nvngx_latewarp.dll missing');
     }
 
     if (badge) {
@@ -1656,6 +1685,8 @@
           ? L('英文原版菜单', 'English menu')
           : (g.installedLanguage === 'zh-CN' ? L('中文菜单', 'Chinese menu') : L('菜单语言未知', 'Menu language unknown'));
         html += '<span class="sm-mini ' + (g.languageMismatch ? 'warn' : '') + '">' + esc(installedLang) + '</span>';
+        html += '<span class="sm-mini ' + (g.reflex2Installed ? 'ok' : 'warn') + '">' +
+          (g.reflex2Installed ? L('Reflex 2：文件已就绪', 'Reflex 2: files ready') : L('Reflex 2：未补齐文件', 'Reflex 2: files missing')) + '</span>';
       } else {
         var mode = g.installMode || 'auto';
         html += '<select class="hsf-dir-select" data-hsf-dir="' + esc(g.exe) + '" title="' +
@@ -1686,6 +1717,10 @@
         if (!g.mfgUnlockerInstalled && g.canInstallMfg) {
           html += '<button class="pill primary" data-hsf-mfg="' + esc(g.exe) + '">' +
             L('安装 MFG-Unlocker', 'Install MFG-Unlocker') + '</button>';
+        }
+        if (!g.reflex2Installed && pack.reflex2Ready) {
+          html += '<button class="pill primary" data-hsf-install="' + esc(g.exe) + '">' +
+            L('补齐 Reflex 2 文件', 'Add Reflex 2 files') + '</button>';
         }
         html += '<button class="pill danger" data-hsf-restore="' + esc(g.exe) + '">' + L('还原', 'Restore') + '</button>';
       } else {
@@ -2494,6 +2529,20 @@
     post({ type: 'setSetting', key: 'gpu', value: name });
   });
 
+  var setDownloadProxy = document.getElementById('setDownloadProxy');
+  if (setDownloadProxy) {
+    setDownloadProxy.addEventListener('change', function () {
+      var value = setDownloadProxy.value.trim();
+      post({ type: 'setSetting', key: 'downloadProxy', value: value });
+    });
+    setDownloadProxy.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        setDownloadProxy.blur();
+      }
+    });
+  }
+
   function renderSettingsMeta() {
     setBackupSize.textContent = state.english
       ? ('(' + state.backup.sizeMb + ' MB / 1024 MB)')
@@ -2509,6 +2558,9 @@
     setSwitch('autoUpdate', state.autoUpdate);
     var installPathEl = document.getElementById('setInstallPath');
     if (installPathEl) installPathEl.textContent = state.installPath || '—';
+    if (setDownloadProxy && document.activeElement !== setDownloadProxy) {
+      setDownloadProxy.value = state.downloadProxy || '';
+    }
   }
 
   function renderSettings(s) {
@@ -2522,6 +2574,7 @@
     state.rememberGames = !!s.rememberGames;
     state.autoUpdate = !!s.autoUpdate;
     state.gpuSelected = s.gpuSelected || '';
+    state.downloadProxy = s.downloadProxy || '';
     state.backup = s.backup || { sizeMb: 0, dirs: [] };
 
     applyThemeAttributes();
@@ -3158,7 +3211,7 @@
         delete state.downloads[d.id || 'release'];
         renderDownload();
       } else if (d.type === 'appinfo') {
-        state.version = d.version || '1.57';
+        state.version = d.version || '1.60';
         state.isBeta = !!d.isBeta;
         state.installPath = d.installPath || '';
         document.getElementById('setDataPath').textContent = d.dataPath || '—';

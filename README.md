@@ -6,12 +6,16 @@ A Windows desktop tool for enabling **DLSS 5, Frame Generation, Smooth Motion an
 
 ## 下载 / Download
 
-两个通道都改成**完整包**：补丁、组件、第三方许可与源码清单一次给全，解压即用，不需要先下载基线包，也不需要再打增量包。两个通道的文件各自独立，**不要互相覆盖**。
+稳定版 V1.60 是基于 **V1.57 完整包**制作的增量更新包：先下载并解压 V1.57 完整包，再把 V1.60 增量包解压覆盖到安装根目录即可。测试版 V1.81 是基于 **V1.77.1 完整包**制作的增量更新包，先装基线再覆盖。两个通道的文件**不要互相覆盖**。
+
+Stable V1.60 is an incremental update based on the **V1.57 full package**: download and extract V1.57 first, then extract V1.60 over the install root. Beta V1.81 is an incremental update based on the **V1.77.1 full package**. Do not mix files from the two channels.
 
 | 通道 / Channel | 版本 | 安装包 | 大小 | 下载 |
 | --- | --- | --- | --- | --- |
-| 稳定版 / Stable | V1.57 | `DFGE-V1.57.zip` | 1.97 GB | [下载](https://github.com/QSXK1314/DLSS-FrameGen-Enabler-and-DLSS5/releases/download/V1.57/DFGE-V1.57.zip) |
-| 测试版 / Beta | V1.77.1 | `DFGE-V1.77.1.Beta.zip` | 1.97 GB | [下载](https://github.com/QSXK1314/DLSS-FrameGen-Enabler-and-DLSS5/releases/download/V1.77.1-beta/DFGE-V1.77.1.Beta.zip) |
+| 稳定版增量包 / Stable update | V1.60（基于 V1.57） | `DFGE-V1.60.zip` | 81.5 MB | [下载](https://github.com/QSXK1314/DLSS-FrameGen-Enabler-and-DLSS5/releases/download/V1.60/DFGE-V1.60.zip) |
+| 稳定版基线完整包 / Stable base full | V1.57 | `DFGE-V1.57.zip` | 1.97 GB | [下载](https://github.com/QSXK1314/DLSS-FrameGen-Enabler-and-DLSS5/releases/download/V1.57/DFGE-V1.57.zip) |
+| 测试版增量包 / Beta update | V1.81-Beta（基于 V1.77.1） | `DFGE-V1.81.Beta.zip` | 91.2 MB | [下载](https://github.com/QSXK1314/DLSS-FrameGen-Enabler-and-DLSS5/releases/download/V1.81-beta/DFGE-V1.81.Beta.zip) |
+| 测试版基线完整包 / Beta base full | V1.77.1-beta | `DFGE-V1.77.1.Beta.zip` | 1.97 GB | [下载](https://github.com/QSXK1314/DLSS-FrameGen-Enabler-and-DLSS5/releases/download/V1.77.1-beta/DFGE-V1.77.1.Beta.zip) |
 
 - 官网 / Website：https://qsxk1314.github.io/DLSS-FrameGen-Enabler-and-DLSS5/
 - 全部版本 / All releases：https://github.com/QSXK1314/DLSS-FrameGen-Enabler-and-DLSS5/releases
@@ -20,81 +24,58 @@ A Windows desktop tool for enabling **DLSS 5, Frame Generation, Smooth Motion an
 校验值 / Checksums：
 
 ```text
-DFGE-V1.57.zip          SHA-256 fa925d405737a8e2128ecd9faecdd8940be7db2f273fa3a5796769d3e4751780
+DFGE-V1.60.zip          SHA-256 02c0d24aff43e7a63c7e057fbc7eeaafae2c52f0cad49a88d45b4a2c748d3ea4
+DFGE-V1.57.zip          SHA-256 f4cf73fb54b3ac8acd9045ed3b0f51fcb4f8b68be6d6903f9bec0180757bc452
 DFGE-V1.77.1.Beta.zip   SHA-256 3017cb08698291837635acbc54f6c4a61a48eae6416b022376b0a86eede70e78
+DFGE-V1.81.Beta.zip     SHA-256 123c0adb4726b7ce18b20c7a1ca978240cc91e7968bfbf8d71d9dc1a5afb9158
 ```
-
-\* 稳定版与测试版都是 1.97 GB（2,119,742,629 / 2,119,746,406 字节），完整包内根目录是 `DLSS5+MFG Enable`、`DFGE.exe`、`Feedback.exe` 和 `使用说明(Instructions for Use).txt`。
 
 ## 版本信息 / Version Info
 
-- 当前稳定版 / Current stable：**V1.57.0.0**（源码分支 `master`）
-- 当前测试版 / Current beta：**V1.77.1.0**（源码分支 `beta`）
-- 主程序 / Main executable：源码编译产物为 `WebUI.exe`，发布包中重命名为 `DFGE.exe`
+- 当前稳定版 / Current stable：**V1.60.0.0**（源码分支 `master`，增量基线 V1.57）
+- 当前测试版 / Current beta：**V1.81.0.0**（源码分支 `beta`）
+- 主程序 / Main executable：稳定版源码编译产物为 `WebUI.exe`；完整包外层启动器为 `DFGE.exe`，内层 `DLSS5+MFG Enable\WebUI.exe`
 - 更新通道 / Update channel：正式版 `version.json`
-- 本版本已同步测试版 V1.77.1 可用组件与功能；Smooth Motion 保留 Beta 标识，外置捕获保留「实验性」标识。
+- 稳定版 V1.60 已同步测试版 V1.81 的可用组件与功能；Smooth Motion、外置捕获保留 Beta / 实验性标识。
 
-## V1.57 更新内容 / V1.57 Changelog
+## V1.60 更新内容 / V1.60 Changelog
 
 1. **组件同步 / Component sync**
-   同步测试版组件：MFG-Unlocker 1.7.3、HSF 0.10.1 简体中文、SM86 0.4.3-bugfix2、GITC DLSS5 2.1.0。
-   Synced the beta component set: MFG-Unlocker 1.7.3, HSF 0.10.1 Simplified Chinese, SM86 0.4.3-bugfix2 and GITC DLSS5 2.1.0.
+   HSF 升级到 0.13（简体中文 / 官方英文），MFG-Unlocker 升级到 1.8.1；HSF 内置 Reflex 2 Frame Warp（BETA，`nvngx_latewarp.dll`，仅 64 位 DX12）。
+   Syncs HSF 0.13 (Simplified Chinese / official English) and MFG-Unlocker 1.8.1; HSF bundles Reflex 2 Frame Warp (BETA, `nvngx_latewarp.dll`, 64-bit DX12 only).
 
-2. **HSF 0.10.1 / HSF 0.10.1**
-   修复 Vulkan + RenoDX HDR 崩溃（RDR2），新增「叠加层移角」（OVERLAY CORNER）快捷键；重新编译 32/64 位简体中文 addon，并用 HSF-Font 修复 ReShade 6.8 / ImGui 1.92.5 下 OSD 与菜单中文方块。
-   Fixes the Vulkan + RenoDX HDR crash (RDR2), adds the OVERLAY CORNER hotkey, rebuilds the 32/64-bit Simplified Chinese add-on and uses HSF-Font to fix Chinese boxes in the OSD and menus under ReShade 6.8 / ImGui 1.92.5.
+2. **多帧生成与标签 / MFG and badges**
+   「多帧生成」按钮对全部游戏开放，封面与列表显示原生「多帧生成 / DLSS」绿色标签；主页封面与列表同步显示已安装的 Smooth Motion / HSF 标签；游戏库扫描只收录已安装游戏（Steam 按 appmanifest `StateFlags` 判断并跳过 Spacewar）。
+   The Frame Generation button is available for every game; covers and list rows show native MFG / DLSS green badges and installed Smooth Motion / HSF badges. Library scan now only includes installed games (Steam checks appmanifest `StateFlags` and skips Spacewar).
 
-3. **SM86 0.4.3-bugfix2 / SM86 0.4.3-bugfix2**
-   修复 0.4.3-bugfix 的导入表回归、Windows 10 19045 + `Engine=XeSS` 的 root signature deserializer failed，以及 OptiScaler `.asi` 部署的 `load_error 182` / `No DLSSG Support`；配置页新增帧生成档位、光线重建模式和统一调试 HUD。
-   Fixes the 0.4.3-bugfix import-table regression, Windows 10 19045 + `Engine=XeSS` root signature deserializer failures, and OptiScaler `.asi` deployment failing with `load_error 182` / `No DLSSG Support`. The config page adds frame-generation tier, ray-reconstruction mode and the unified Debug HUD.
+3. **HSF LaunchPad 导入 / HSF LaunchPad import**
+   安装 LaunchPad 时可选择在线下载或导入本地文件（iMMERSE ZIP 或 `MartysMods_LAUNCHPAD.fx`），本地文件会先按官方 SHA-256 核对全部必需文件，通过后自动安装。
+   Installing LaunchPad now offers an online download or a local file import (iMMERSE ZIP or `MartysMods_LAUNCHPAD.fx`); local files are verified against all required official SHA-256 hashes before installation.
 
-4. **GITC DLSS5 2.1.0 / GITC DLSS5 2.1.0**
-   只保留 2.1.0：修复与 MFG Unlocker 的钩子冲突（`0xBAD00007`）、Streamline 启动崩溃、After DLSS 一直等待和 Before Framegen 下 NR judder；可与 MFG 方案同时开启。
-   Ships only 2.1.0: fixes the MFG Unlocker hook conflict (`0xBAD00007`), Streamline startup crashes, After DLSS waiting forever and NR judder at Before Framegen; it can run alongside MFG.
+4. **下载器改进 / Downloader**
+   多线程分段 Range 下载（最多 6 连接）、GitHub 与镜像节点自动测速和失败回退、断点续传、下载代理设置以及 SHA-256 校验。
+   Multi-threaded segmented Range downloads (up to 6 connections), GitHub/mirror speed testing and fallback, resume support, a download proxy setting and SHA-256 verification.
 
-5. **安装与更新 / Install and update**
-   新增安装路径识别、独立更新安装器和 HSF 安装目录选择；SM86 代理改为 SHA-256 识别，覆盖升级后切换代理和还原不再误判。
-   Adds install-path detection, the standalone update installer and HSF install-folder selection; SM86 proxies now use SHA-256 detection so switching and restoring after an in-place upgrade no longer misjudge them.
+5. **2077 帧生成修复 / Cyberpunk 2077 fix**
+   修复先安装多帧生成补丁后《赛博朋克2077》游戏内 NVIDIA 帧生成选项消失、只剩 AMD FSR 的问题：2077 按原生帧生成游戏处理，只部署 MFGUnlocker 单个 DLL 并使用 `xinput9_1_0.dll` 代理，同时清理旧版 `RTXMFG-Streamline` 与误覆盖的 `nvngx` 文件。
+   Fixes Cyberpunk 2077 losing the in-game NVIDIA Frame Generation option after installing MFG first: 2077 is treated as a native Frame Generation title, gets a single MFGUnlocker DLL under the `xinput9_1_0.dll` proxy name, and stale `RTXMFG-Streamline` / overwritten `nvngx` files are cleaned up.
 
-6. **界面 / UI**
-   统一白绿 / 黑绿主题，柔化弹窗遮罩、底部取消按钮和列表首项悬停高光；游戏卡片右侧「多帧生成」「DLSS5」「还原」按钮增加更明显的悬停高亮。
-   Unified white-green / black-green themes, softer modal masks, cancel buttons and first-row hover highlights; game-card action buttons get stronger hover feedback.
+6. **一键修复显卡选项 / Repair Graphics Options**
+   首批支持《赛博朋克2077》和《巫师3：狂猎 重制版》：在游戏卡片右键菜单执行，自动备份并重置玩家设置、还原 DFGE 补丁并移走残留覆盖 DLL，不影响存档。巫师3重制版优先识别 `bin\x64_dx12\witcher3.exe` 并使用 `winmm.dll` 代理。
+   First supports Cyberpunk 2077 and The Witcher 3 Remastered: run from the game card context menu to back up and reset player settings, restore DFGE patches and move leftover proxy DLLs without touching saves. The Witcher 3 Remastered prefers `bin\x64_dx12\witcher3.exe` and the `winmm.dll` proxy.
 
-7. **外置捕获（实验性）/ External capture (experimental)**
-   帧生成 mod 新增「外置捕获（OptiCaptureHost）」入口：不向游戏目录写文件，用 Windows Graphics Capture 捕获窗口，再由内置 OptiCaptureHost 2.12.00 + OptiScaler 完成超分和多帧生成；仅支持窗口化 / 无边框，最高 6X。
-   Adds an External Capture (OptiCaptureHost) entry under Frame Gen Mods. It writes nothing into the game folder, captures the window with Windows Graphics Capture and uses the bundled OptiCaptureHost 2.12.00 + OptiScaler for upscaling and frame generation; windowed / borderless only, up to 6X.
-
-## V1.55 更新内容 / V1.55 Changelog
-
-1. **稳定版版本更新 / Stable build version**
-   版本号更新为 V1.55.0.0；界面、关于页和更新记录同步 V1.55 标识，保留 V1.40 起的全部稳定功能。
-   Stable build version updated to V1.55.0.0; the UI, About page and changelog now show V1.55, keeping all stable features from V1.40.
-
-## V1.40 更新内容 / V1.40 Changelog
-
-1. **HSF 帧生成并入稳定版 / HSF frame generation**
-   基于 ReShade add-on 捕获画面插帧，把游戏画面、深度和运动数据交给 NVIDIA DLSS-G，支持 DX9 / DX11 / DX12 / Vulkan，最高 6X；MFG-Unlocker 可在 HSF helper 的 mods 目录解锁 3X-6X。
-
-2. **HSF 菜单语言 / HSF menu language**
-   中文界面安装汉化版 add-on，英文界面安装 HSF 原版；「跟随软件语言」保持 HSF 菜单与软件界面一致，已安装游戏可以在卡片上切换。
-
-3. **精确渲染 API 识别 / Accurate render API detection**
-   读取 PE 普通导入表和延迟导入表，识别 DX9 / DX11 / DX12 / Vulkan / OpenGL；不再用 exe 位数或目录里是否有 `d3d9.dll` 猜测。
-
-4. **Source 1 DX9 自动安装到 bin / Source 1 DX9 installs into bin**
-   识别 `bin\engine.dll`、`materialsystem.dll`、`shaderapidx9/11.dll` 和 Source 游戏目录；Source 1 DX9 游戏自动把 ReShade / HSF 安装到 `bin`，卡片显示实际安装目录，并允许在安装前选择「自动识别 / 游戏根目录 / bin 子目录」。
-
-5. **安装记录与旧版兼容 / Install record and legacy compatibility**
-   `install.json` 新增 `InstallDir`；状态检测、安装、还原、LaunchPad、MFG-Unlocker 和 ReShade 代理检测统一使用记录目录。旧版根目录安装仍能还原。
+7. **安全与还原 / Safety and restore**
+   安装 MFG 前检测 Smooth Motion 冲突并提示，已开启 MFG 时禁止再开 Smooth Motion；还原会重试清理占用文件并完整删除新增补丁与 `RTXMFG-Streamline` / `MFG-Unlocker` 目录。
+   MFG installation checks for Smooth Motion conflicts first, and Smooth Motion cannot be enabled while MFG is active; restore retries locked files and fully removes added patch files plus `RTXMFG-Streamline` / `MFG-Unlocker` folders.
 
 ## 功能特性 / Features
 
 ### 多帧生成 / Frame Generation
-- RTX 20/30/40/50 统一安装流程。
+- RTX 20/30/40/50 统一安装流程；MFG-Unlocker 1.8.1 按官方包结构部署。
+- 原生多帧生成游戏只放一个 MFGUnlocker 代理 DLL（2077 使用 `xinput9_1_0.dll`），其余游戏按官方结构安装完整文件。
 - RTX 40 系经典模式与高级模式；高级模式可选 MFG 或 SM86。
-- SM86 方案不替换游戏原文件，自带内核优化，可搭配 DLSS 超分 + XeSS 补帧。
-- SM86 与 MFG 只能二选一开启。
-- RE 引擎、赛博朋克 2077、老驱动分支保留。
+- 封面与列表显示原生「多帧生成 / DLSS」绿色标签与已安装的 Smooth Motion / HSF 标签。
+- 右键菜单提供「一键修复显卡选项」（2077 / 巫师3重制版）。
 
 ### DLSS5 / GITC DLSS5
 - GITC DLSS5 2.1.0（唯一版本），修复与 MFG 的钩子冲突、Streamline 启动崩溃和 NR judder。
@@ -107,10 +88,11 @@ DFGE-V1.77.1.Beta.zip   SHA-256 3017cb08698291837635acbc54f6c4a61a48eae6416b0223
 - 支持逐游戏开关、API 选择、状态检测与日志查看。
 
 ### HSF 帧生成
-- 在 HSF 页面按游戏一键安装 / 还原 ReShade 6.8 add-on + HSF 0.10.1。
-- 中文界面安装简体中文 add-on + HSF-Font；英文界面安装 HSF 0.10.1 原版。
-- Vulkan / DX11 / 无 DLSS 的 DX12 游戏可一键安装 iMMERSE LaunchPad 光流源。
-- RTX 20/30/40 可一键把 MFG-Unlocker 1.7.3 放入 `HSF_streamline\mods`，解锁 3X-6X。
+- 在 HSF 页面按游戏一键安装 / 还原 ReShade 6.8 add-on + HSF 0.13。
+- 中文界面安装简体中文 add-on + HSF-Font；英文界面安装 HSF 0.13 原版。
+- HSF 支持 Reflex 2 Frame Warp（BETA，`nvngx_latewarp.dll`），旧版安装可在卡片上一键补齐。
+- Vulkan / DX11 / 无 DLSS 的 DX12 游戏可安装 iMMERSE LaunchPad：支持在线下载或导入本地文件并校验 SHA-256。
+- RTX 20/30/40 可一键把 MFG-Unlocker 1.8.1 放入 `HSF_streamline\mods`，解锁 3X-6X。
 
 ### 外置捕获（实验性）
 - 不向游戏目录写文件，使用 Windows Graphics Capture 捕获窗口。
@@ -118,11 +100,11 @@ DFGE-V1.77.1.Beta.zip   SHA-256 3017cb08698291837635acbc54f6c4a61a48eae6416b0223
 - 仅支持窗口化 / 无边框，最高 6X；游戏内 `Ctrl+Shift+F9` 可隐藏 / 恢复覆盖层。
 
 ### WebUI 与其他功能
-- WebView2 前端界面，深浅色、卡片列表、右键菜单、设置与关于页。
-- 游戏库扫描、手动添加游戏、进程检测、配置名修改、备注标签。
+- WebView2 前端界面，深浅色、卡片/列表模式、右键菜单、设置与关于页。
+- 游戏库扫描只识别已安装游戏（Steam / Epic），支持手动添加、进程检测、配置名修改、备注标签。
 - 一键开启 / 还原、备份管理、补丁排错、日志导出。
-- 安装路径识别、独立更新安装器、完整包直接覆盖安装。
-- 中英文切换、自动检查更新、GitHub 下载与断点续传。
+- 内置下载器支持分段下载、镜像回退、断点续传、代理与 SHA-256 校验。
+- 中英文切换、自动检查更新、独立更新安装器。
 
 ## 系统要求 / System Requirements
 
@@ -138,21 +120,24 @@ DFGE-V1.77.1.Beta.zip   SHA-256 3017cb08698291837635acbc54f6c4a61a48eae6416b0223
 dotnet build .\WebUI稳定版.csproj -c Release
 ```
 
-### 自包含发布 / Self-contained publish
+### 自包含单文件发布 / Self-contained single-file publish
 ```powershell
-dotnet publish .\WebUI稳定版.csproj -c Release -r win-x64 --self-contained true
+dotnet publish .\WebUI稳定版.csproj -c Release -r win-x64 --self-contained true `
+  -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true `
+  -p:EnableCompressionInSingleFile=true -p:SkipPatchesCopy=true `
+  -p:DebugType=None -p:DebugSymbols=false
 ```
 
-发布输出中的 `WebUI.exe` 需要与 `wwwroot`、`Patches`、`CaptureHost` 保持同级目录结构；正式发布时会重命名为 `DFGE.exe` 并补上完整包里的补丁目录。
-The published `WebUI.exe` expects `wwwroot`, `Patches` and `CaptureHost` beside it; release builds rename it to `DFGE.exe` and ship the full patch set.
+发布输出中的 `WebUI.exe` 需要与 `wwwroot`、`Patches`、`CaptureHost` 保持同级目录结构。V1.60 增量包只包含相对 V1.57 变更的程序、前端与补丁文件，覆盖到稳定版安装根目录即可。
+The published `WebUI.exe` expects `wwwroot`, `Patches` and `CaptureHost` beside it. The V1.60 incremental package only carries files changed since V1.57 and is extracted over the existing stable install root.
 
 ## 项目结构 / Project Structure
 
 ```text
-WebUI稳定版/
+WebUI稳定版编译/
 ├── Models/              # 数据模型 / Data models
-├── Services/            # 补丁、扫描、Smooth Motion、HSF、捕获、设置、翻译 / Services
-├── Patches/             # HSF 与 Smooth Motion 组件 / HSF and Smooth Motion assets
+├── Services/            # 补丁、扫描、Smooth Motion、HSF、捕获、下载、修复 / Services
+├── Patches/             # HSF、Smooth Motion 等组件 / Component assets
 ├── wwwroot/             # HTML / CSS / JS / 图标 / WebUI frontend
 ├── Feedback/            # 反馈工具 / Feedback tool
 ├── Launcher/            # 启动器 / Launcher
@@ -165,14 +150,15 @@ WebUI稳定版/
 └── app.ico
 ```
 
-仓库说明 / Repo notes：GitHub 上只提交源码与 HSF、Smooth Motion 这类小体积组件；`CaptureHost/` 捕获引擎、多帧生成 / GITC / SM86 等上百 MB 的补丁二进制不随源码提交，直接从完整包里取。这样仓库能保持轻量，也避免第三方组件的重复分发。
+仓库说明 / Repo notes：GitHub `master` 分支同时存放稳定版源码、`docs/index.html` 官网页面与小体积组件；`CaptureHost/` 捕获引擎、多帧生成 / GITC / SM86 等上百 MB 的补丁二进制不随源码提交，放在发布包里分发。
 
 ## 使用提醒 / Usage Notes
 
 - 先在游戏内开启 DLSS / 帧生成相关选项，再关闭游戏，最后安装补丁。
-- 安装或还原前建议备份游戏文件。
+- 安装或还原前建议备份游戏文件；使用前完全退出游戏。
 - SM86 与 MFG 只能二选一；切换前先还原当前方案。
-- HSF 0.10.1 建议使用干净配置：安装器会重写 HSF.ini，旧的 0.10 设置会被重置。
+- 已开启 MFG 时不要同时开启 Smooth Motion；安装/画面异常可先用右键「一键修复显卡选项」。
+- HSF 0.13 建议使用干净配置：安装器会重写 HSF.ini。
 - 外置捕获仍为实验性；部分反作弊游戏可能仍会判定风险，在线游戏请先确认。
 - Smooth Motion 仍为 Beta；RTX 20/30 的补丁兼容性以实际游戏测试为准。
 - Source 1 DX9 游戏的 ReShade / HSF 会自动装到 `bin`；如果卡片显示旧版根目录安装，先还原再重新安装。
@@ -182,9 +168,9 @@ WebUI稳定版/
 ## 致谢 / Credits
 
 - Universal RTX 40 MFG Unlock（社区版）
-- MFG-Unlocker 1.7.3（Michael Robles / dashdogy，MIT License）
-- HSF 0.10.1（Capt-Hunter，PolyForm Noncommercial License 1.0.0）
-- iMMERSE LaunchPad（Pascal Gilcher / Marty McFly，按原作者许可仅从官方 GitHub 下载，不随本软件分发）
+- MFG-Unlocker 1.8.1（Michael Robles / dashdogy，MIT License）
+- HSF 0.13（Capt-Hunter，PolyForm Noncommercial License 1.0.0）
+- iMMERSE LaunchPad（Pascal Gilcher / Marty McFly，按原作者许可从官方 GitHub 下载或由用户本地导入，不随本软件分发）
 - ReShade（Crosire）
 - RE Framework / DLSS5 on RE（社区版）
 - GITC DLSS5 2.1.0（ghostinthecamera）
